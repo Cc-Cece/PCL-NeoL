@@ -3,11 +3,12 @@
   <ItemGroup Condition="'$(TargetFrameworkVersion)' == 'v4.8' or '$(TargetFramework)' == 'net48'">
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
     <Reference Include="Microsoft.VisualBasic">
-      <HintPath>$(USERPROFILE)\.nuget\packages\microsoft.netframework.referenceassemblies.net48\1.0.3\build\.NETFramework\v4.8\Microsoft.VisualBasic.dll</HintPath>
+      <HintPath>$(USERPROFILE)/.nuget/packages/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8/Microsoft.VisualBasic.dll</HintPath>
     </Reference>
   </ItemGroup>
   <PropertyGroup Condition="'$(TargetFrameworkVersion)' == 'v4.8'">
-    <FrameworkPathOverride>$(USERPROFILE)\.nuget\packages\microsoft.netframework.referenceassemblies.net48\1.0.3\build\.NETFramework\v4.8</FrameworkPathOverride>
-    <AdditionalLibPaths>$(USERPROFILE)\.nuget\packages\microsoft.netframework.referenceassemblies.net48\1.0.3\build\.NETFramework\v4.8;$(AdditionalLibPaths)</AdditionalLibPaths>
+    <FrameworkPathOverride>$(USERPROFILE)/.nuget/packages/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8</FrameworkPathOverride>
+    <VBRuntime>Embed</VBRuntime>
+    <AdditionalLibPaths>$(USERPROFILE)/.nuget/packages/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8;$(AdditionalLibPaths)</AdditionalLibPaths>
   </PropertyGroup>
 </Project>

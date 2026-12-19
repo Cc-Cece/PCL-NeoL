@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup Condition="'$(TargetFrameworkVersion)' == 'v4.8'">
+    <VBRuntime>Embed</VBRuntime>
+    <AdditionalLibPaths>$(USERPROFILE)/.nuget/packages/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8;$(AdditionalLibPaths)</AdditionalLibPaths>
+  </PropertyGroup>
+</Project>
