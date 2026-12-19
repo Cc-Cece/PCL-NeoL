@@ -1,0 +1,25 @@
+[Unit]
+Description=NeoL invite-code verification service (PCL 森域长物修改版)
+After=network.target
+
+[Service]
+Type=simple
+User=neol-invite
+Group=neol-invite
+WorkingDirectory=/opt/neol-invite
+Environment=INVITE_HOST=127.0.0.1
+Environment=INVITE_PORT=18085
+Environment=INVITE_CODES_FILE=/opt/neol-invite/codes.json
+Environment=MUMBLE_HOST=47.122.127.164
+Environment=MUMBLE_PORT=8706
+ExecStart=/usr/bin/python3 /opt/neol-invite/invite_service.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadOnlyPaths=/opt/neol-invite
+
+[Install]
+WantedBy=multi-user.target

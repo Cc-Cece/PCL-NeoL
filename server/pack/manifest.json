@@ -1,0 +1,129 @@
+{
+  "packVersion": "1.0.0",
+  "updatedAt": "2026-12-20T01:10:29+08:00",
+  "changelog": "首版：Minecraft 26.3 纯客户端优化包（Sodium/Lithium/FerriteCore/Krypton/EntityCulling/ImmediatelyFast/IMBlocker/Fabric API），模组直链 Modrinth 官方 CDN。注意：Krypton 为客户端单装、经 Velocity 进服兼容性待实测，异常则下版移除。",
+  "minecraft": "26.3",
+  "loader": {
+    "type": "fabric",
+    "version": "0.20.1"
+  },
+  "server": {
+    "name": "森域长物",
+    "address": "play.akihito.dpdns.org"
+  },
+  "files": [
+    {
+      "path": "mods/sodium.jar",
+      "url": "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar",
+      "sha256": "eaabe835d00c45d27fecdaeb41f4a1d8b2152882619f8732b0f4a8c79667462f",
+      "sha512": "d606baea4b347afd1b210e0d27a465946e0ca0a78af61dd25b620c54637e68bdb5bd2075ad9d58b14f859e7ed837babffd746ee3b51fe4e02c00aa09650d0c3b",
+      "size": 1918734,
+      "category": "mod",
+      "modrinth": {
+        "project": "sodium",
+        "version": "mc26.3-0.9.4-fabric",
+        "versionId": "WpLMZKBh",
+        "filename": "sodium-fabric-0.9.4+mc26.3.jar"
+      }
+    },
+    {
+      "path": "mods/lithium.jar",
+      "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/W9og9eYF/lithium-fabric-0.26.6%2Bmc26.3.jar",
+      "sha256": "1105ac94bed633f32e5d79de00139dd2425dca322ba6da74550aceaa889695af",
+      "sha512": "4c607a6088867b424d3b1ada329dc073090c617f85ca4eb8311bf415e57a499d4c0b02d6fbe3a54cadbe57b36cca6e16871371982dc4316bf37075fa95558403",
+      "size": 924614,
+      "category": "mod",
+      "modrinth": {
+        "project": "lithium",
+        "version": "mc26.3-0.26.6-fabric",
+        "versionId": "W9og9eYF",
+        "filename": "lithium-fabric-0.26.6+mc26.3.jar"
+      }
+    },
+    {
+      "path": "mods/ferritecore.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+      "sha256": "213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22",
+      "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584",
+      "size": 72677,
+      "category": "mod",
+      "modrinth": {
+        "project": "ferrite-core",
+        "version": "9.0.0-fabric",
+        "versionId": "d5ddUdiB",
+        "filename": "ferritecore-9.0.0-fabric.jar"
+      }
+    },
+    {
+      "path": "mods/krypton.jar",
+      "url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/UugdIYJw/krypton-0.3.2.jar",
+      "sha256": "0b4a648b9c2f048247f849712aff58b2bac5b27b60c0072bb6bf493ad8b79fef",
+      "sha512": "d1d57ebd41395b75b01f130cd9503eb8d208212424a399ff9f367f50be8fbc1c6472442b33c686e777c3148f6a609520e8fb732c755157c358cb207fd4d1123a",
+      "size": 268849,
+      "category": "mod",
+      "modrinth": {
+        "project": "krypton",
+        "version": "0.3.2",
+        "versionId": "UugdIYJw",
+        "filename": "krypton-0.3.2.jar"
+      }
+    },
+    {
+      "path": "mods/entityculling.jar",
+      "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/GhNW7PQ9/entityculling-fabric-1.12.3-mc26.3.jar",
+      "sha256": "dc282418f8204027b2b5e9ff803b392e45e8739c864c2928260708c731c5808f",
+      "sha512": "a24630490778a954c48965e5ded3fe9f095389cd5617b839bb95365cd6fdb2b0cf371df693cd9f71d1e9027fefcbd6161f748d959981ebdd4e6b66b3eeeb41e4",
+      "size": 1525400,
+      "category": "mod",
+      "modrinth": {
+        "project": "entityculling",
+        "version": "1.12.3",
+        "versionId": "GhNW7PQ9",
+        "filename": "entityculling-fabric-1.12.3-mc26.3.jar"
+      }
+    },
+    {
+      "path": "mods/immediatelyfast.jar",
+      "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/T5V2fmpY/ImmediatelyFast-Fabric-1.17.2%2B26.3.jar",
+      "sha256": "8a352b89a4c855203dc6e541242e545519b3963947c78b9dc312bbd2fecc898b",
+      "sha512": "e245c1039c6889a6a3aba8ada497208ba089883dc200641648f27daadcdd8b8597dea99143858ebbc3c3bbc427354803f4f6aa500bc2e98d8d9455d3dc9b4d77",
+      "size": 107560,
+      "category": "mod",
+      "modrinth": {
+        "project": "immediatelyfast",
+        "version": "1.17.2+26.3-fabric",
+        "versionId": "T5V2fmpY",
+        "filename": "ImmediatelyFast-Fabric-1.17.2+26.3.jar"
+      }
+    },
+    {
+      "path": "mods/imblocker.jar",
+      "url": "https://cdn.modrinth.com/data/WMDesFsZ/versions/ItyT6CSP/IMBlocker-7.3.4-fabric-26.1%2B.jar",
+      "sha256": "b0467b36c08c4318a45592f61c8899c0b2ab5aa4eea9370fd7d929a577420c26",
+      "sha512": "be7558373236604a0d3536903236613494a6230f92f9a10fbeed3535c4b8a758f472068e11c514a2849a872c99eb0c9bcb68601a5ae13204ae7e78601743f1eb",
+      "size": 204747,
+      "category": "mod",
+      "modrinth": {
+        "project": "imblocker-original",
+        "version": "7.3.4",
+        "versionId": "ItyT6CSP",
+        "filename": "IMBlocker-7.3.4-fabric-26.1+.jar"
+      }
+    },
+    {
+      "path": "mods/fabric-api.jar",
+      "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/uim1dISX/fabric-api-0.170.0%2B26.3.jar",
+      "sha256": "b09d2387498d66f1abaf68a88ad7d26e9f59d2a3eb75e6f7c4cd25b4972ce63b",
+      "sha512": "a6788f663f7ab3744611952a1515d61373beb09d8db2f2646003c0260773da8300f6081eb8b67d485a2a7472b42093b85fb8fade63c4cd0284e24c755c49e854",
+      "size": 1838256,
+      "category": "mod",
+      "modrinth": {
+        "project": "fabric-api",
+        "version": "0.170.0+26.3",
+        "versionId": "uim1dISX",
+        "filename": "fabric-api-0.170.0+26.3.jar"
+      }
+    }
+  ],
+  "configs": []
+}

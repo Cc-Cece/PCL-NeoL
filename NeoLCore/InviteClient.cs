@@ -26,7 +26,7 @@ namespace NeoLCore
     /// </summary>
     public sealed class InviteClient
     {
-        public const string DefaultVerifyUrl = "http://47.122.127.164:8708/verify";
+        public const string DefaultVerifyUrl = "https://relay.insar.top/invite/verify";
 
         private static readonly HttpClient SharedHttpClient = new HttpClient
         {
