@@ -2,5 +2,8 @@
   <!-- 无 .NET Framework 4.8 目标包的机器（如 dotnet SDK / CI）也能编译 -->
   <ItemGroup Condition="'$(TargetFrameworkVersion)' == 'v4.8' or '$(TargetFramework)' == 'net48'">
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
+    <Reference Include="Microsoft.VisualBasic">
+      <HintPath>$(NuGetPackageRoot)microsoft.netframework.referenceassemblies.net48\1.0.3\build\.NETFramework\v4.8\Microsoft.VisualBasic.dll</HintPath>
+    </Reference>
   </ItemGroup>
 </Project>
