@@ -1,6 +1,6 @@
 <Project>
   <!-- 无 .NET Framework 4.8 目标包的机器（如 dotnet SDK / CI）也能编译 -->
   <ItemGroup Condition="'$(TargetFrameworkVersion)' == 'v4.8' or '$(TargetFramework)' == 'net48'">
-    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies.net48" Version="1.0.3" PrivateAssets="All" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="All" />
   </ItemGroup>
 </Project>
