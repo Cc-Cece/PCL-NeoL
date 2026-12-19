@@ -1,0 +1,873 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using MumbleProto;
+using MumbleSharp;
+using MumbleSharp.Audio;
+using MumbleSharp.Audio.Codecs;
+using MumbleSharp.Model;
+using NAudio.Wave;
+
+namespace NeoLCore
+{
+    public enum VoiceConnectionState
+    {
+        Disconnected = 0,
+        Connecting = 1,
+        Connected = 2,
+        Reconnecting = 3
+    }
+
+    public enum VoiceTransmitMode
+    {
+        PushToTalk = 0,
+        VoiceActivation = 1
+    }
+
+    public sealed class VoiceMemberInfo
+    {
+        public uint Id { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public bool IsSelf { get; set; }
+        public bool IsSpeaking { get; set; }
+        public bool IsMuted { get; set; }
+        public string ChannelName { get; set; } = string.Empty;
+    }
+
+    public sealed class VoiceSpeakingEventArgs : EventArgs
+    {
+        public uint UserId { get; set; }
+        public string UserName { get; set; } = string.Empty;
+        public bool IsSelf { get; set; }
+        public bool IsSpeaking { get; set; }
+    }
+
+    public sealed class VoiceStatusEventArgs : EventArgs
+    {
+        public VoiceConnectionState State { get; set; }
+        public string Message { get; set; } = string.Empty;
+        public bool IsError { get; set; }
+    }
+
+    /// <summary>
+    /// 基于 MumbleSharp + NAudio.WinMM 的语音频道客户端。
+    /// 支持成员列表、说话状态检测、按键说话 / 语音激活双模式、静音及断线自动重连。
+    /// 所有网络与音频异常均在内部捕获并通过事件上报，不向 UI 抛出。
+    /// </summary>
+    public sealed class VoiceClient : IDisposable
+    {
+        private const int ConnectSyncTimeoutMs = 10000;
+        private const int SpeakingHoldMs = 500;
+        private const int VadHoldMs = 350;
+        private const int CaptureBufferMs = 20;
+        private const int CaptureBufferCount = 3;
+        private const int PlaybackLatencyMs = 80;
+        private const int PlaybackBufferCount = 3;
+
+        private readonly object _lifecycleLock = new object();
+        private readonly object _audioLock = new object();
+        private readonly ConcurrentDictionary<uint, WaveOutEvent> _players = new ConcurrentDictionary<uint, WaveOutEvent>();
+        private readonly ConcurrentDictionary<uint, DateTime> _remoteSpeakingUtc = new ConcurrentDictionary<uint, DateTime>();
+
+        private CancellationTokenSource? _sessionCts;
+        private Thread? _workerThread;
+        private MumbleConnection? _connection;
+        private NeoLMumbleProtocol? _protocol;
+        private WaveInEvent? _waveIn;
+
+        private string _host = string.Empty;
+        private int _port;
+        private string _username = string.Empty;
+        private string _password = string.Empty;
+
+        private volatile VoiceConnectionState _state = VoiceConnectionState.Disconnected;
+        private volatile VoiceTransmitMode _transmitMode = VoiceTransmitMode.PushToTalk;
+        private volatile bool _pushToTalk;
+        private volatile bool _isMuted;
+        private volatile bool _isLocalSpeaking;
+        private volatile bool _shouldStayConnected;
+        private volatile bool _disposed;
+        private float _voiceActivationThreshold = 0.04f;
+        private long _lastVadActiveTicks;
+        private int _inputDeviceNumber;
+        private int _outputDeviceNumber = -1;
+
+        public event EventHandler<VoiceStatusEventArgs>? StatusChanged;
+        public event EventHandler<IReadOnlyList<VoiceMemberInfo>>? MembersChanged;
+        public event EventHandler<VoiceSpeakingEventArgs>? SpeakingChanged;
+
+        public VoiceConnectionState State => _state;
+
+        public bool IsConnected => _state == VoiceConnectionState.Connected;
+
+        public bool IsLocalSpeaking => _isLocalSpeaking;
+
+        public VoiceTransmitMode TransmitMode
+        {
+            get => _transmitMode;
+            set
+            {
+                if (_transmitMode == value) return;
+                _transmitMode = value;
+                if (value == VoiceTransmitMode.PushToTalk && !_pushToTalk)
+                {
+                    StopLocalTransmission();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 按键说话发送开关。处于 PushToTalk 模式且未静音时，置 true 开始发声，置 false 立即停止发声。
+        /// </summary>
+        public bool PushToTalk
+        {
+            get => _pushToTalk;
+            set
+            {
+                if (_pushToTalk == value) return;
+                _pushToTalk = value;
+                if (!value && _transmitMode == VoiceTransmitMode.PushToTalk)
+                {
+                    StopLocalTransmission();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 语音激活电平阈值（0.0 ~ 1.0，默认 0.04）。
+        /// </summary>
+        public float VoiceActivationThreshold
+        {
+            get => _voiceActivationThreshold;
+            set => _voiceActivationThreshold = Math.Max(0.005f, Math.Min(1.0f, value));
+        }
+
+        /// <summary>
+        /// 麦克风静音开关。开启后停止发送音频并向服务器同步 SelfMuted 状态。
+        /// </summary>
+        public bool IsMuted
+        {
+            get => _isMuted;
+            set
+            {
+                if (_isMuted == value) return;
+                _isMuted = value;
+                if (value)
+                {
+                    StopLocalTransmission();
+                }
+
+                SyncLocalMuteToServer();
+                PublishMembersSnapshot();
+            }
+        }
+
+        public int InputDeviceNumber
+        {
+            get => _inputDeviceNumber;
+            set => _inputDeviceNumber = Math.Max(-1, value);
+        }
+
+        public int OutputDeviceNumber
+        {
+            get => _outputDeviceNumber;
+            set => _outputDeviceNumber = Math.Max(-1, value);
+        }
+
+        /// <summary>
+        /// 获取当前频道成员快照。
+        /// </summary>
+        public IReadOnlyList<VoiceMemberInfo> GetMembersSnapshot()
+        {
+            var proto = _protocol;
+            if (proto == null || !proto.ReceivedServerSync)
+                return Array.Empty<VoiceMemberInfo>();
+
+            try
+            {
+                var localId = proto.LocalUser?.Id;
+                var list = new List<VoiceMemberInfo>();
+                foreach (var user in proto.Users)
+                {
+                    if (user == null) continue;
+                    bool isSelf = localId.HasValue && user.Id == localId.Value;
+                    bool speaking = isSelf ? _isLocalSpeaking : _remoteSpeakingUtc.ContainsKey(user.Id);
+                    list.Add(new VoiceMemberInfo
+                    {
+                        Id = user.Id,
+                        Name = string.IsNullOrEmpty(user.Name) ? $"用户#{user.Id}" : user.Name,
+                        IsSelf = isSelf,
+                        IsSpeaking = speaking,
+                        IsMuted = isSelf ? _isMuted : (user.SelfMuted || user.Muted),
+                        ChannelName = user.Channel?.Name ?? string.Empty
+                    });
+                }
+
+                return list
+                    .OrderByDescending(m => m.IsSelf)
+                    .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
+            catch
+            {
+                return Array.Empty<VoiceMemberInfo>();
+            }
+        }
+
+        /// <summary>
+        /// 连接到 Murmur 语音服务器（后台异步维护连接与断线重连）。
+        /// </summary>
+        public void Connect(string host, int port, string username, string password = "")
+        {
+            if (_disposed)
+            {
+                ReportStatus(VoiceConnectionState.Disconnected, "语音模块已释放", isError: true);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(host) || port <= 0 || string.IsNullOrWhiteSpace(username))
+            {
+                ReportStatus(VoiceConnectionState.Disconnected, "语音连接参数无效", isError: true);
+                return;
+            }
+
+            CancellationToken token;
+            lock (_lifecycleLock)
+            {
+                StopSessionLocked();
+
+                _host = host.Trim();
+                _port = port;
+                _username = username.Trim();
+                _password = password ?? string.Empty;
+                _shouldStayConnected = true;
+
+                _sessionCts = new CancellationTokenSource();
+                token = _sessionCts.Token;
+
+                _workerThread = new Thread(() => RunConnectionLoop(token))
+                {
+                    Name = "NeoL-VoiceWorker",
+                    IsBackground = true
+                };
+                _workerThread.Start();
+            }
+        }
+
+        /// <summary>
+        /// 主动断开语音连接并释放音频设备。
+        /// </summary>
+        public void Disconnect()
+        {
+            lock (_lifecycleLock)
+            {
+                _shouldStayConnected = false;
+                StopSessionLocked();
+            }
+
+            ReportStatus(VoiceConnectionState.Disconnected, "已断开语音连接");
+            SafeRaiseMembers(Array.Empty<VoiceMemberInfo>());
+        }
+
+        private void StopSessionLocked()
+        {
+            _shouldStayConnected = false;
+
+            var cts = _sessionCts;
+            _sessionCts = null;
+            if (cts != null)
+            {
+                try { cts.Cancel(); } catch { }
+            }
+
+            var worker = _workerThread;
+            _workerThread = null;
+            if (worker != null && worker != Thread.CurrentThread && worker.IsAlive)
+            {
+                try { worker.Join(1500); } catch { }
+            }
+
+            CleanupConnectionAndAudio();
+
+            if (cts != null)
+            {
+                try { cts.Dispose(); } catch { }
+            }
+        }
+
+        private void RunConnectionLoop(CancellationToken ct)
+        {
+            int reconnectAttempt = 0;
+
+            while (_shouldStayConnected && !ct.IsCancellationRequested)
+            {
+                bool isReconnect = reconnectAttempt > 0;
+                ReportStatus(
+                    isReconnect ? VoiceConnectionState.Reconnecting : VoiceConnectionState.Connecting,
+                    isReconnect ? $"正在尝试重新连接语音服务器（第 {reconnectAttempt} 次）..." : $"正在连接语音服务器 {_host}:{_port}...");
+
+                string? rejectReason = null;
+
+                try
+                {
+                    var ip = ResolveIpv4(_host);
+                    if (ip == null)
+                    {
+                        throw new Exception($"无法解析服务器地址：{_host}");
+                    }
+
+                    var proto = new NeoLMumbleProtocol(this);
+                    var conn = new MumbleConnection(new IPEndPoint(ip, _port), proto, voiceSupport: true);
+
+                    _protocol = proto;
+                    _connection = conn;
+
+                    var serverName = $"{_username}@{_host}:{_port}";
+                    conn.Connect(_username, _password, Array.Empty<string>(), serverName);
+
+                    // 等待 ServerSync 完成握手
+                    var deadline = DateTime.UtcNow.AddMilliseconds(ConnectSyncTimeoutMs);
+                    while (!ct.IsCancellationRequested && _shouldStayConnected && !proto.ReceivedServerSync && !proto.WasRejected)
+                    {
+                        if (DateTime.UtcNow > deadline)
+                        {
+                            throw new TimeoutException("语音服务器握手超时");
+                        }
+
+                        if (conn.Process())
+                            Thread.Yield();
+                        else
+                            Thread.Sleep(5);
+                    }
+
+                    if (proto.WasRejected)
+                    {
+                        rejectReason = string.IsNullOrWhiteSpace(proto.RejectReason)
+                            ? "服务器拒绝了语音连接"
+                            : $"服务器拒绝连接：{proto.RejectReason}";
+                    }
+                    else if (!ct.IsCancellationRequested && _shouldStayConnected && proto.ReceivedServerSync)
+                    {
+                        reconnectAttempt = 0;
+                        SyncLocalMuteToServer();
+                        StartRecordingSafe();
+
+                        var channelName = proto.LocalUser?.Channel?.Name ?? "主频道";
+                        ReportStatus(VoiceConnectionState.Connected, $"已连接（{_username} · {channelName}）");
+                        PublishMembersSnapshot();
+
+                        // 网络收包与说话超时检测循环
+                        var lastSpeakSweepUtc = DateTime.UtcNow;
+                        while (!ct.IsCancellationRequested && _shouldStayConnected && !proto.WasRejected)
+                        {
+                            if (conn.Process())
+                                Thread.Yield();
+                            else
+                                Thread.Sleep(2);
+
+                            var now = DateTime.UtcNow;
+                            if ((now - lastSpeakSweepUtc).TotalMilliseconds >= 150)
+                            {
+                                lastSpeakSweepUtc = now;
+                                SweepExpiredSpeakers(now);
+                            }
+                        }
+
+                        if (proto.WasRejected)
+                        {
+                            rejectReason = string.IsNullOrWhiteSpace(proto.RejectReason)
+                                ? "已被服务器断开连接"
+                                : $"服务器断开连接：{proto.RejectReason}";
+                        }
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    if (_shouldStayConnected && !ct.IsCancellationRequested)
+                    {
+                        ReportStatus(VoiceConnectionState.Reconnecting, $"语音连接中断：{ex.Message}", isError: true);
+                    }
+                }
+                finally
+                {
+                    CleanupConnectionAndAudio();
+                    SafeRaiseMembers(Array.Empty<VoiceMemberInfo>());
+                }
+
+                if (rejectReason != null)
+                {
+                    _shouldStayConnected = false;
+                    ReportStatus(VoiceConnectionState.Disconnected, rejectReason, isError: true);
+                    break;
+                }
+
+                if (!_shouldStayConnected || ct.IsCancellationRequested)
+                    break;
+
+                // 断线自动重连：3s -> 5s -> 10s
+                reconnectAttempt++;
+                int delaySeconds = reconnectAttempt == 1 ? 3 : (reconnectAttempt == 2 ? 5 : 10);
+                ReportStatus(VoiceConnectionState.Reconnecting, $"连接已断开，{delaySeconds} 秒后自动重连...");
+
+                if (ct.WaitHandle.WaitOne(TimeSpan.FromSeconds(delaySeconds)))
+                    break;
+            }
+
+            if (!_shouldStayConnected || ct.IsCancellationRequested)
+            {
+                _state = VoiceConnectionState.Disconnected;
+            }
+        }
+
+        private void CleanupConnectionAndAudio()
+        {
+            StopLocalTransmission();
+            StopRecordingSafe();
+            DisposeAllPlayers();
+            _remoteSpeakingUtc.Clear();
+
+            var proto = _protocol;
+            var conn = _connection;
+            _protocol = null;
+            _connection = null;
+
+            // 先关闭 Protocol（停止编码线程），再关闭 Socket 连接
+            if (proto != null)
+            {
+                try { proto.Close(); } catch { }
+            }
+
+            if (conn != null)
+            {
+                try { conn.Close(); } catch { }
+            }
+        }
+
+        private void StartRecordingSafe()
+        {
+            lock (_audioLock)
+            {
+                StopRecordingLocked();
+
+                try
+                {
+                    int deviceCount = WaveInEvent.DeviceCount;
+                    if (deviceCount <= 0)
+                    {
+                        ReportStatus(VoiceConnectionState.Connected, "未检测到麦克风设备（仅收听模式）", isError: true);
+                        return;
+                    }
+
+                    int deviceIndex = _inputDeviceNumber;
+                    if (deviceIndex < 0 || deviceIndex >= deviceCount)
+                        deviceIndex = 0;
+
+                    var waveIn = new WaveInEvent
+                    {
+                        DeviceNumber = deviceIndex,
+                        WaveFormat = new WaveFormat(
+                            Constants.DEFAULT_AUDIO_SAMPLE_RATE,
+                            Constants.DEFAULT_AUDIO_SAMPLE_BITS,
+                            Constants.DEFAULT_AUDIO_SAMPLE_CHANNELS),
+                        BufferMilliseconds = CaptureBufferMs,
+                        NumberOfBuffers = CaptureBufferCount
+                    };
+                    waveIn.DataAvailable += OnWaveInDataAvailable;
+                    waveIn.RecordingStopped += OnWaveInRecordingStopped;
+                    waveIn.StartRecording();
+                    _waveIn = waveIn;
+                }
+                catch (Exception ex)
+                {
+                    StopRecordingLocked();
+                    ReportStatus(VoiceConnectionState.Connected, $"麦克风初始化失败（仅收听模式）：{ex.Message}", isError: true);
+                }
+            }
+        }
+
+        private void StopRecordingSafe()
+        {
+            lock (_audioLock)
+            {
+                StopRecordingLocked();
+            }
+        }
+
+        private void StopRecordingLocked()
+        {
+            var waveIn = _waveIn;
+            _waveIn = null;
+            if (waveIn == null) return;
+
+            try
+            {
+                waveIn.DataAvailable -= OnWaveInDataAvailable;
+                waveIn.RecordingStopped -= OnWaveInRecordingStopped;
+                waveIn.StopRecording();
+            }
+            catch
+            {
+            }
+
+            try
+            {
+                waveIn.Dispose();
+            }
+            catch
+            {
+            }
+        }
+
+        private void OnWaveInRecordingStopped(object? sender, StoppedEventArgs e)
+        {
+            if (e.Exception != null && _state == VoiceConnectionState.Connected)
+            {
+                ReportStatus(VoiceConnectionState.Connected, $"麦克风采集异常：{e.Exception.Message}", isError: true);
+            }
+        }
+
+        private void OnWaveInDataAvailable(object? sender, WaveInEventArgs e)
+        {
+            try
+            {
+                if (e.BytesRecorded <= 0) return;
+
+                var proto = _protocol;
+                var localUser = proto?.LocalUser;
+                var channel = localUser?.Channel;
+                if (proto == null || !proto.ReceivedServerSync || localUser == null || channel == null)
+                    return;
+
+                bool shouldTransmit = false;
+                if (!_isMuted)
+                {
+                    if (_transmitMode == VoiceTransmitMode.PushToTalk)
+                    {
+                        shouldTransmit = _pushToTalk;
+                    }
+                    else
+                    {
+                        float peak = ComputeNormalizedPeak16Bit(e.Buffer, e.BytesRecorded);
+                        long nowTicks = DateTime.UtcNow.Ticks;
+                        if (peak >= _voiceActivationThreshold)
+                        {
+                            Interlocked.Exchange(ref _lastVadActiveTicks, nowTicks);
+                            shouldTransmit = true;
+                        }
+                        else
+                        {
+                            long lastTicks = Interlocked.Read(ref _lastVadActiveTicks);
+                            shouldTransmit = (nowTicks - lastTicks) <= TimeSpan.FromMilliseconds(VadHoldMs).Ticks;
+                        }
+                    }
+                }
+
+                if (shouldTransmit)
+                {
+                    // 复制缓冲，避免 NAudio 回调复用缓冲区与 MumbleSharp 编码线程竞争
+                    var pcmCopy = new byte[e.BytesRecorded];
+                    Buffer.BlockCopy(e.Buffer, 0, pcmCopy, 0, e.BytesRecorded);
+                    channel.SendVoice(new ArraySegment<byte>(pcmCopy, 0, pcmCopy.Length));
+
+                    if (!_isLocalSpeaking)
+                    {
+                        _isLocalSpeaking = true;
+                        RaiseSpeaking(localUser.Id, localUser.Name ?? _username, isSelf: true, isSpeaking: true);
+                        PublishMembersSnapshot();
+                    }
+                }
+                else if (_isLocalSpeaking)
+                {
+                    StopLocalTransmission();
+                }
+            }
+            catch
+            {
+                // 音频回调异常绝不传播导致进程崩溃
+            }
+        }
+
+        private void StopLocalTransmission()
+        {
+            if (!_isLocalSpeaking) return;
+            _isLocalSpeaking = false;
+
+            var proto = _protocol;
+            var localUser = proto?.LocalUser;
+            try
+            {
+                if (proto != null && proto.ReceivedServerSync && localUser?.Channel != null)
+                {
+                    localUser.Channel.SendVoiceStop();
+                }
+            }
+            catch
+            {
+            }
+
+            if (localUser != null)
+            {
+                RaiseSpeaking(localUser.Id, localUser.Name ?? _username, isSelf: true, isSpeaking: false);
+                PublishMembersSnapshot();
+            }
+        }
+
+        private void SyncLocalMuteToServer()
+        {
+            try
+            {
+                var proto = _protocol;
+                var localUser = proto?.LocalUser;
+                if (proto != null && proto.ReceivedServerSync && localUser != null)
+                {
+                    localUser.SelfMuted = _isMuted;
+                    localUser.SendMuteDeaf();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private void EnsurePlayerForUser(User user)
+        {
+            if (_players.ContainsKey(user.Id))
+                return;
+
+            try
+            {
+                var waveOut = new WaveOutEvent
+                {
+                    DeviceNumber = _outputDeviceNumber,
+                    DesiredLatency = PlaybackLatencyMs,
+                    NumberOfBuffers = PlaybackBufferCount
+                };
+                waveOut.Init(user.Voice);
+                waveOut.Play();
+
+                if (!_players.TryAdd(user.Id, waveOut))
+                {
+                    try { waveOut.Stop(); waveOut.Dispose(); } catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                ReportStatus(_state, $"扬声器初始化失败：{ex.Message}", isError: true);
+            }
+        }
+
+        private void RemovePlayerForUser(uint userId)
+        {
+            if (_players.TryRemove(userId, out var waveOut))
+            {
+                try { waveOut.Stop(); } catch { }
+                try { waveOut.Dispose(); } catch { }
+            }
+        }
+
+        private void DisposeAllPlayers()
+        {
+            foreach (var key in _players.Keys.ToList())
+            {
+                RemovePlayerForUser(key);
+            }
+        }
+
+        private void SweepExpiredSpeakers(DateTime nowUtc)
+        {
+            var proto = _protocol;
+            bool changed = false;
+
+            foreach (var kv in _remoteSpeakingUtc.ToArray())
+            {
+                if ((nowUtc - kv.Value).TotalMilliseconds > SpeakingHoldMs)
+                {
+                    if (_remoteSpeakingUtc.TryRemove(kv.Key, out _))
+                    {
+                        changed = true;
+                        var user = proto?.Users.FirstOrDefault(u => u.Id == kv.Key);
+                        RaiseSpeaking(kv.Key, user?.Name ?? $"用户#{kv.Key}", isSelf: false, isSpeaking: false);
+                    }
+                }
+            }
+
+            if (changed)
+            {
+                PublishMembersSnapshot();
+            }
+        }
+
+        internal void OnRemoteVoicePacket(User user)
+        {
+            var proto = _protocol;
+            if (proto?.LocalUser != null && user.Id == proto.LocalUser.Id)
+                return;
+
+            EnsurePlayerForUser(user);
+
+            bool newlySpeaking = !_remoteSpeakingUtc.ContainsKey(user.Id);
+            _remoteSpeakingUtc[user.Id] = DateTime.UtcNow;
+
+            if (newlySpeaking)
+            {
+                RaiseSpeaking(user.Id, user.Name ?? $"用户#{user.Id}", isSelf: false, isSpeaking: true);
+                PublishMembersSnapshot();
+            }
+        }
+
+        internal void OnUserLeft(User user)
+        {
+            RemovePlayerForUser(user.Id);
+            if (_remoteSpeakingUtc.TryRemove(user.Id, out _))
+            {
+                RaiseSpeaking(user.Id, user.Name ?? $"用户#{user.Id}", isSelf: false, isSpeaking: false);
+            }
+
+            PublishMembersSnapshot();
+        }
+
+        internal void OnUsersUpdated()
+        {
+            PublishMembersSnapshot();
+        }
+
+        private static float ComputeNormalizedPeak16Bit(byte[] buffer, int bytesRecorded)
+        {
+            int sampleCount = bytesRecorded / 2;
+            int maxAbs = 0;
+            for (int i = 0; i < sampleCount; i++)
+            {
+                short sample = (short)(buffer[i * 2] | (buffer[i * 2 + 1] << 8));
+                int abs = sample == short.MinValue ? short.MaxValue : Math.Abs(sample);
+                if (abs > maxAbs)
+                    maxAbs = abs;
+            }
+
+            return maxAbs / (float)short.MaxValue;
+        }
+
+        private static IPAddress? ResolveIpv4(string host)
+        {
+            if (IPAddress.TryParse(host, out var parsed) && parsed.AddressFamily == AddressFamily.InterNetwork)
+                return parsed;
+
+            var addresses = Dns.GetHostAddresses(host);
+            return addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
+        }
+
+        private void PublishMembersSnapshot()
+        {
+            SafeRaiseMembers(GetMembersSnapshot());
+        }
+
+        private void SafeRaiseMembers(IReadOnlyList<VoiceMemberInfo> members)
+        {
+            try
+            {
+                MembersChanged?.Invoke(this, members);
+            }
+            catch
+            {
+            }
+        }
+
+        private void RaiseSpeaking(uint userId, string userName, bool isSelf, bool isSpeaking)
+        {
+            try
+            {
+                SpeakingChanged?.Invoke(this, new VoiceSpeakingEventArgs
+                {
+                    UserId = userId,
+                    UserName = userName,
+                    IsSelf = isSelf,
+                    IsSpeaking = isSpeaking
+                });
+            }
+            catch
+            {
+            }
+        }
+
+        private void ReportStatus(VoiceConnectionState state, string message, bool isError = false)
+        {
+            _state = state;
+            try
+            {
+                StatusChanged?.Invoke(this, new VoiceStatusEventArgs
+                {
+                    State = state,
+                    Message = message,
+                    IsError = isError
+                });
+            }
+            catch
+            {
+            }
+        }
+
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            Disconnect();
+        }
+
+        private sealed class NeoLMumbleProtocol : BasicMumbleProtocol
+        {
+            private readonly VoiceClient _owner;
+
+            public bool WasRejected { get; private set; }
+            public string RejectReason { get; private set; } = string.Empty;
+
+            public NeoLMumbleProtocol(VoiceClient owner)
+            {
+                _owner = owner;
+            }
+
+            public override void Reject(Reject reject)
+            {
+                base.Reject(reject);
+                WasRejected = true;
+                RejectReason = !string.IsNullOrWhiteSpace(reject?.Reason)
+                    ? reject!.Reason
+                    : (reject?.Type.ToString() ?? string.Empty);
+            }
+
+            public override void EncodedVoice(byte[] data, uint userId, long sequence, IVoiceCodec codec, SpeechTarget target)
+            {
+                base.EncodedVoice(data, userId, sequence, codec, target);
+                var user = Users.FirstOrDefault(u => u.Id == userId);
+                if (user != null)
+                {
+                    _owner.OnRemoteVoicePacket(user);
+                }
+            }
+
+            protected override void UserJoined(User user)
+            {
+                base.UserJoined(user);
+                _owner.OnUsersUpdated();
+            }
+
+            protected override void UserStateChanged(User user)
+            {
+                base.UserStateChanged(user);
+                _owner.OnUsersUpdated();
+            }
+
+            protected override void UserLeft(User user)
+            {
+                base.UserLeft(user);
+                _owner.OnUserLeft(user);
+            }
+        }
+    }
+}

@@ -362,6 +362,9 @@
     <Compile Include="Pages\PageOther\PageOtherAbout.xaml.vb">
       <DependentUpon>PageOtherAbout.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Pages\PageOther\PageOtherNeoL.xaml.vb">
+      <DependentUpon>PageOtherNeoL.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Pages\PageOther\PageOtherHelp.xaml.vb">
       <DependentUpon>PageOtherHelp.xaml</DependentUpon>
     </Compile>
@@ -612,6 +615,10 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Page Include="Pages\PageOther\PageOtherNeoL.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
     <Page Include="Pages\PageOther\PageOtherHelp.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
@@ -679,6 +686,7 @@
     <Import Include="MeloongCore.Wpf" />
     <Import Include="MeloongCore.Wpf.Extensions" />
     <Import Include="Microsoft.VisualBasic" />
+    <Import Include="NeoLCore" />
     <Import Include="Newtonsoft.Json" />
     <Import Include="Newtonsoft.Json.Linq" />
     <Import Include="PCLCS" />
@@ -924,6 +932,11 @@
     <ProjectReference Include="..\PCLCS\PCLCS.csproj">
       <Project>{32de4aaf-f4d6-42c5-9604-19236de96c69}</Project>
       <Name>PCLCS</Name>
+      <Private>True</Private>
+    </ProjectReference>
+    <ProjectReference Include="..\NeoLCore\NeoLCore.csproj">
+      <Project>{8c6d4b21-7a1e-4f3b-9d52-e14a83b0f921}</Project>
+      <Name>NeoLCore</Name>
       <Private>True</Private>
     </ProjectReference>
   </ItemGroup>

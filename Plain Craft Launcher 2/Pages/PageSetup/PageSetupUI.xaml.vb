@@ -471,8 +471,8 @@ Refresh:
                 If Not Settings.Get(Of Boolean)("UiHiddenSetupSystem") Then AvaliableCount += 1
                 FrmSetupLeft.PanItem.Visibility = If(AvaliableCount < 2 AndAlso Not HiddenForceShow, Visibility.Collapsed, Visibility.Visible)
             End If
-            '更多子页面
-            Dim OtherAvaliableCount As Integer = 0
+            '更多子页面（含默认显示的森域长物入口）
+            Dim OtherAvaliableCount As Integer = 1
             If Not Settings.Get(Of Boolean)("UiHiddenOtherHelp") Then OtherAvaliableCount += 1
             If Not Settings.Get(Of Boolean)("UiHiddenOtherAbout") Then OtherAvaliableCount += 1
             If Not Settings.Get(Of Boolean)("UiHiddenOtherTest") Then OtherAvaliableCount += 1
@@ -492,8 +492,10 @@ Refresh:
                     FrmMain.BtnTitleSelect4.Text = "帮助"
                 ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherAbout") Then
                     FrmMain.BtnTitleSelect4.Text = "关于"
-                Else
+                ElseIf Not Settings.Get(Of Boolean)("UiHiddenOtherTest") Then
                     FrmMain.BtnTitleSelect4.Text = "百宝箱"
+                Else
+                    FrmMain.BtnTitleSelect4.Text = "森域长物"
                 End If
             Else
                 FrmMain.BtnTitleSelect4.Text = "更多"

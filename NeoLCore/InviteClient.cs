@@ -1,0 +1,144 @@
+using System;
+using System.Net.Http;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace NeoLCore
+{
+    /// <summary>
+    /// 邀请码验证结果。
+    /// </summary>
+    public sealed class InviteVerifyResult
+    {
+        public bool Ok { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public bool Admin { get; set; }
+        public string MumbleHost { get; set; } = string.Empty;
+        public int MumblePort { get; set; }
+        public string ErrorMessage { get; set; } = string.Empty;
+    }
+
+    /// <summary>
+    /// 邀请码验证客户端。所有网络与解析异常均内部捕获，不向 UI 抛出。
+    /// </summary>
+    public sealed class InviteClient
+    {
+        public const string DefaultVerifyUrl = "http://47.122.127.164:8708/verify";
+
+        private static readonly HttpClient SharedHttpClient = new HttpClient
+        {
+            Timeout = TimeSpan.FromSeconds(10)
+        };
+
+        private readonly string _verifyUrl;
+
+        public InviteClient(string verifyUrl = DefaultVerifyUrl)
+        {
+            _verifyUrl = string.IsNullOrWhiteSpace(verifyUrl) ? DefaultVerifyUrl : verifyUrl.Trim();
+        }
+
+        /// <summary>
+        /// 向验证服务提交邀请码，返回绑定的游戏名与 Murmur 连接参数。
+        /// </summary>
+        public async Task<InviteVerifyResult> VerifyAsync(string code, CancellationToken cancellationToken = default)
+        {
+            var trimmed = (code ?? string.Empty).Trim();
+            if (trimmed.Length == 0)
+            {
+                return new InviteVerifyResult
+                {
+                    Ok = false,
+                    ErrorMessage = "请输入邀请码"
+                };
+            }
+
+            try
+            {
+                var payload = JsonConvert.SerializeObject(new { code = trimmed });
+                using var content = new StringContent(payload, Encoding.UTF8, "application/json");
+                using var response = await SharedHttpClient.PostAsync(_verifyUrl, content, cancellationToken).ConfigureAwait(false);
+                var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+
+                if (string.IsNullOrWhiteSpace(body))
+                {
+                    return new InviteVerifyResult
+                    {
+                        Ok = false,
+                        ErrorMessage = $"验证服务返回空响应（HTTP {(int)response.StatusCode}）"
+                    };
+                }
+
+                var json = JObject.Parse(body);
+                var ok = json.Value<bool?>("ok") ?? false;
+                if (!ok)
+                {
+                    var serverMsg = json.Value<string>("error") ?? json.Value<string>("message");
+                    return new InviteVerifyResult
+                    {
+                        Ok = false,
+                        ErrorMessage = string.IsNullOrWhiteSpace(serverMsg) ? "邀请码无效或已失效" : serverMsg!
+                    };
+                }
+
+                var name = (json.Value<string>("name") ?? string.Empty).Trim();
+                var admin = json.Value<bool?>("admin") ?? false;
+                var mumble = json["mumble"] as JObject;
+                var host = (mumble?.Value<string>("host") ?? string.Empty).Trim();
+                var port = mumble?.Value<int?>("port") ?? 0;
+
+                if (name.Length == 0 || host.Length == 0 || port <= 0)
+                {
+                    return new InviteVerifyResult
+                    {
+                        Ok = false,
+                        ErrorMessage = "验证响应缺少必要的语音连接参数"
+                    };
+                }
+
+                return new InviteVerifyResult
+                {
+                    Ok = true,
+                    Name = name,
+                    Admin = admin,
+                    MumbleHost = host,
+                    MumblePort = port
+                };
+            }
+            catch (OperationCanceledException)
+            {
+                return new InviteVerifyResult
+                {
+                    Ok = false,
+                    ErrorMessage = cancellationToken.IsCancellationRequested ? "已取消验证" : "验证请求超时，请检查网络"
+                };
+            }
+            catch (HttpRequestException ex)
+            {
+                return new InviteVerifyResult
+                {
+                    Ok = false,
+                    ErrorMessage = $"无法连接验证服务：{ex.Message}"
+                };
+            }
+            catch (JsonException)
+            {
+                return new InviteVerifyResult
+                {
+                    Ok = false,
+                    ErrorMessage = "验证服务响应格式异常"
+                };
+            }
+            catch (Exception ex)
+            {
+                return new InviteVerifyResult
+                {
+                    Ok = false,
+                    ErrorMessage = $"验证失败：{ex.Message}"
+                };
+            }
+        }
+    }
+}
