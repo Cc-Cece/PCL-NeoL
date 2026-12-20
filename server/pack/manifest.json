@@ -1,7 +1,7 @@
 {
-  "packVersion": "2.1.0",
-  "updatedAt": "2026-12-20T15:58:39+08:00",
-  "changelog": "整合包 2.1：远程下发配置第一批——SVC 按键说话左 Alt、Xaero 小地图、MiniHUD 坐标光照、视距 12 与光影默认关、玉简洁显示、动态光源手持发光、按键统一表；首次写入不覆盖玩家改动，合并项版本升级才重推。",
+  "packVersion": "2.1.1",
+  "updatedAt": "2026-12-20T16:12:17+08:00",
+  "changelog": "整合包 2.1.1：预置简体中文并跳过首次欢迎界面；远程下发配置第一批——SVC 按键说话左 Alt、Xaero 小地图、MiniHUD 坐标光照、视距 12 与光影默认关、玉简洁显示、动态光源手持发光、按键统一表；首次写入不覆盖玩家改动，合并项版本升级才重推。",
   "credit": "模组选型基于 Aer晨QwQ 的 AC26.3 基础整合包",
   "minecraft": "26.3",
   "loader": {
@@ -1158,10 +1158,10 @@
     {
       "path": "options.txt",
       "policy": "merge",
-      "version": 1,
+      "version": 2,
       "requiresId": "",
-      "content": "renderDistance:12\nsimulationDistance:12\nparticles:1\nkey_key.push_to_talk:key.keyboard.left.alt\nkey_key.voice_chat:key.keyboard.v\nkey_key.mute_microphone:key.keyboard.comma\nkey_key.disable_voice_chat:key.keyboard.n\nkey_key.hide_icons:key.keyboard.unknown\nkey_key.ok_zoomer.zoom:key.keyboard.c\nkey_key.saveToolbarActivator:key.keyboard.unknown\nkey_gui.xaero_open_map:key.keyboard.m\nkey_gui.xaero_new_waypoint:key.keyboard.b\nkey_gui.xaero_waypoints_key:key.keyboard.u\nkey_gui.xaero_enlarge_map:key.keyboard.z\nkey_gui.xaero_minimap_settings:key.keyboard.y\nkey_iris.keybind.toggleShaders:key.keyboard.k\n",
-      "sha256": "fbd2f27587fbcebc895d881d4ad483a3a683710a638680c5ba9390590063a20c"
+      "content": "lang:zh_cn\nonboardAccessibility:false\nnarrator:0\nrenderDistance:12\nsimulationDistance:12\nparticles:1\nkey_key.push_to_talk:key.keyboard.left.alt\nkey_key.voice_chat:key.keyboard.v\nkey_key.mute_microphone:key.keyboard.comma\nkey_key.disable_voice_chat:key.keyboard.n\nkey_key.hide_icons:key.keyboard.unknown\nkey_key.ok_zoomer.zoom:key.keyboard.c\nkey_key.saveToolbarActivator:key.keyboard.unknown\nkey_gui.xaero_open_map:key.keyboard.m\nkey_gui.xaero_new_waypoint:key.keyboard.b\nkey_gui.xaero_waypoints_key:key.keyboard.u\nkey_gui.xaero_enlarge_map:key.keyboard.z\nkey_gui.xaero_minimap_settings:key.keyboard.y\nkey_iris.keybind.toggleShaders:key.keyboard.k\n",
+      "sha256": "b390976d8d652b780ef65438da0d9ec491979aec34c116e46e397870bab08a74"
     },
     {
       "path": "config/voicechat/voicechat-client.properties",

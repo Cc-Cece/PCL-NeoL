@@ -1,3 +1,6 @@
+lang:zh_cn
+onboardAccessibility:false
+narrator:0
 renderDistance:12
 simulationDistance:12
 particles:1
