@@ -1,5 +1,6 @@
 Imports System.Runtime.InteropServices
 Imports System.Windows.Interop
+Imports System.Windows.Media.Animation
 Imports System.Windows.Shapes
 Imports NeoLCore
 
@@ -384,6 +385,9 @@ Public Module ModNeoLOverlay
     End Sub
 
     Private Sub OnOverlayMouseDown(sender As Object, e As MouseButtonEventArgs)
+        '点在工具按钮上时不启动拖动、不 CaptureMouse：
+        '窗口一旦捕获鼠标，MouseLeftButtonUp 只发给窗口，按钮永远收不到点击（1.2.1 点击无反应根因）
+        If IsToolButtonSource(e.OriginalSource) Then Return
         IsDragging = True
         DragMoved = False
         DragStart = e.GetPosition(Nothing)
@@ -418,6 +422,17 @@ Public Module ModNeoLOverlay
         End If
     End Sub
 
+    ''' <summary>判断事件源是否位于工具按钮内（沿视觉树向上找 Tag 标记）。</summary>
+    Private Function IsToolButtonSource(Source As Object) As Boolean
+        Dim Current As DependencyObject = TryCast(Source, DependencyObject)
+        While Current IsNot Nothing
+            Dim El As FrameworkElement = TryCast(Current, FrameworkElement)
+            If El IsNot Nothing AndAlso CStr(El.Tag) = "NeoLToolButton" Then Return True
+            Current = VisualTreeHelper.GetParent(Current)
+        End While
+        Return False
+    End Function
+
     Private Function MakeIcon(Data As String, Color As Brush, Optional Size As Double = 17) As Path
         Return New Path With {
             .Data = Geometry.Parse(Data),
@@ -434,23 +449,86 @@ Public Module ModNeoLOverlay
     End Function
 
     Private Function MakeToolButton(Data As String, Tip As String, Color As Brush, OnClick As Action) As Border
+        Dim Scale As New ScaleTransform(1, 1)
         Dim Btn As New Border With {
             .Padding = New Thickness(6),
             .CornerRadius = New CornerRadius(8),
             .Background = Brushes.Transparent,
             .Cursor = Cursors.Hand,
             .ToolTip = Tip,
+            .Tag = "NeoLToolButton",
+            .RenderTransform = Scale,
+            .RenderTransformOrigin = New Point(0.5, 0.5),
             .Child = MakeIcon(Data, Color, 20)
         }
-        AddHandler Btn.MouseEnter, Sub() Btn.Background = New SolidColorBrush(System.Windows.Media.Color.FromArgb(&H22, &HFF, &HFF, &HFF))
-        AddHandler Btn.MouseLeave, Sub() Btn.Background = Brushes.Transparent
+        AddHandler Btn.MouseEnter, Sub()
+                                       Btn.Background = New SolidColorBrush(System.Windows.Media.Color.FromArgb(&H2E, &HFF, &HFF, &HFF))
+                                       AnimateScale(Scale, 1.15, 120)
+                                   End Sub
+        AddHandler Btn.MouseLeave, Sub()
+                                       Btn.Background = Brushes.Transparent
+                                       AnimateScale(Scale, 1.0, 120)
+                                   End Sub
+        AddHandler Btn.MouseLeftButtonDown, Sub(sender, e)
+                                                e.Handled = True '阻止冒泡到窗口拖动逻辑
+                                                AnimateScale(Scale, 0.88, 70)
+                                            End Sub
         AddHandler Btn.MouseLeftButtonUp, Sub(sender, e)
-                                              If DragMoved Then Return
                                               e.Handled = True
+                                              AnimateScale(Scale, 1.15, 120)
                                               OnClick()
                                           End Sub
         Return Btn
     End Function
+
+    Private LastRenderedForm As OverlayForm? = Nothing
+
+    ''' <summary>缩放动效（按钮悬停放大/按下回弹、形态展开）。</summary>
+    Private Sub AnimateScale(Scale As ScaleTransform, Target As Double, Milliseconds As Integer)
+        Dim Anim As New DoubleAnimation(Target, TimeSpan.FromMilliseconds(Milliseconds)) With {
+            .EasingFunction = New QuadraticEase With {.EasingMode = EasingMode.EaseOut}}
+        Scale.BeginAnimation(ScaleTransform.ScaleXProperty, Anim)
+        Scale.BeginAnimation(ScaleTransform.ScaleYProperty, Anim)
+    End Sub
+
+    ''' <summary>形态切换动效：淡入 + 自右向左轻移展开（右边缘锚定，命中区稳定不狂跳）。同形态刷新不重播。</summary>
+    Private Sub AnimateFormEnter(Form As OverlayForm)
+        If LastRenderedForm.HasValue AndAlso LastRenderedForm.Value = Form Then Return
+        Dim IsCard As Boolean = (Form = OverlayForm.Card)
+        Dim Move As New TranslateTransform(If(IsCard, 0, 14), If(IsCard, 8, 0))
+        Dim Scale As New ScaleTransform(If(IsCard, 0.94, 0.96), If(IsCard, 0.94, 1))
+        Dim Group As New TransformGroup()
+        Group.Children.Add(Scale)
+        Group.Children.Add(Move)
+        RootBorder.RenderTransform = Group
+        RootBorder.RenderTransformOrigin = New Point(1, 0.5)
+        Dim Ease As New QuadraticEase With {.EasingMode = EasingMode.EaseOut}
+        Dim Dur As TimeSpan = TimeSpan.FromMilliseconds(If(IsCard, 220, 180))
+        RootBorder.BeginAnimation(UIElement.OpacityProperty,
+            New DoubleAnimation(0.35, 1, Dur) With {.EasingFunction = Ease})
+        Move.BeginAnimation(TranslateTransform.XProperty,
+            New DoubleAnimation(0, Dur) With {.EasingFunction = Ease})
+        Move.BeginAnimation(TranslateTransform.YProperty,
+            New DoubleAnimation(0, Dur) With {.EasingFunction = Ease})
+        Scale.BeginAnimation(ScaleTransform.ScaleXProperty,
+            New DoubleAnimation(1, Dur) With {.EasingFunction = Ease})
+        Scale.BeginAnimation(ScaleTransform.ScaleYProperty,
+            New DoubleAnimation(1, Dur) With {.EasingFunction = Ease})
+    End Sub
+
+    ''' <summary>边框颜色过渡（静音红/说话绿/常态之间平滑切换）。</summary>
+    Private Sub AnimateBorderColor(Target As SolidColorBrush)
+        Dim Current As SolidColorBrush = TryCast(RootBorder.BorderBrush, SolidColorBrush)
+        Dim FromColor As Color = If(Current Is Nothing, Target.Color, Current.Color)
+        If FromColor = Target.Color Then
+            RootBorder.BorderBrush = Target
+            Return
+        End If
+        Dim AnimBrush As New SolidColorBrush(FromColor)
+        RootBorder.BorderBrush = AnimBrush
+        AnimBrush.BeginAnimation(SolidColorBrush.ColorProperty,
+            New ColorAnimation(Target.Color, TimeSpan.FromMilliseconds(220)))
+    End Sub
 
     Private Sub RenderOverlay()
         If OverlayWindow Is Nothing OrElse RootBorder Is Nothing Then Return
@@ -469,6 +547,8 @@ Public Module ModNeoLOverlay
                 RootBorder.Background = BrushBgCard
                 RootBorder.Child = BuildCard()
         End Select
+        AnimateFormEnter(CurrentForm)
+        LastRenderedForm = CurrentForm
     End Sub
 
     Private Function BuildCapsule() As FrameworkElement
@@ -512,11 +592,11 @@ Public Module ModNeoLOverlay
             .VerticalAlignment = VerticalAlignment.Center, .Margin = New Thickness(7, 0, 0, 0)})
 
         If ModNeoL.Voice.IsMuted Then
-            RootBorder.BorderBrush = BrushRed
+            AnimateBorderColor(BrushRed)
         ElseIf Speaking.Count > 0 Then
-            RootBorder.BorderBrush = BrushGreen
+            AnimateBorderColor(BrushGreen)
         Else
-            RootBorder.BorderBrush = BrushBorder
+            AnimateBorderColor(BrushBorder)
         End If
 
         Return Panel
@@ -631,6 +711,18 @@ Public Module ModNeoLOverlay
             .VerticalAlignment = VerticalAlignment.Center
         }
         LoadAvatarAsync(Name, Img)
+        If Speaking Then
+            '说话中头像呼吸动效：轻微缩放往复
+            Dim Pulse As New ScaleTransform(1, 1)
+            Border.RenderTransform = Pulse
+            Border.RenderTransformOrigin = New Point(0.5, 0.5)
+            Dim Anim As New DoubleAnimation(1, 1.1, TimeSpan.FromMilliseconds(450)) With {
+                .AutoReverse = True,
+                .RepeatBehavior = RepeatBehavior.Forever,
+                .EasingFunction = New SineEase With {.EasingMode = EasingMode.EaseInOut}}
+            Pulse.BeginAnimation(ScaleTransform.ScaleXProperty, Anim)
+            Pulse.BeginAnimation(ScaleTransform.ScaleYProperty, Anim)
+        End If
         Return Border
     End Function
 
