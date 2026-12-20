@@ -67,12 +67,18 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="95" />
                             <ColumnDefinition Width="1*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="管理员码（可选）" Foreground="{StaticResource ColorBrushGray2}" VerticalAlignment="Center" />
-                        <local:MyTextBox Grid.Column="1" x:Name="TextInviteCode" Height="30" HintText="普通成员免填直接连接；管理员填专属码显示 Root 标记" VerticalContentAlignment="Center" />
-                        <local:MyButton Grid.Column="3" x:Name="BtnVoiceConnect" Height="32" MinWidth="105" Padding="14,0" Text="连接语音" ColorType="Highlight" />
+                        <Grid Grid.Column="1">
+                            <PasswordBox x:Name="PassInviteCode" Height="30" VerticalContentAlignment="Center" />
+                            <local:MyTextBox x:Name="TextInviteCode" Height="30" Visibility="Collapsed" HintText="普通成员免填；管理员填专属码显示 Root 标记" VerticalContentAlignment="Center" />
+                        </Grid>
+                        <local:MyButton Grid.Column="3" x:Name="BtnToggleInviteCode" Height="32" MinWidth="52" Padding="10,0" Text="显示" />
+                        <local:MyButton Grid.Column="5" x:Name="BtnVoiceConnect" Height="32" MinWidth="105" Padding="14,0" Text="连接语音" ColorType="Highlight" />
                     </Grid>
 
                     <!-- 连接状态与本机说话指示 -->

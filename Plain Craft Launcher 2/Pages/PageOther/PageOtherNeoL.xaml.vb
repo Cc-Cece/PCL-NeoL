@@ -54,6 +54,7 @@ Public Class PageOtherNeoL
         IsInitializing = True
         Try
             TextInviteCode.Text = Settings.Get(Of String)("NeoLInviteCode")
+            PassInviteCode.Password = TextInviteCode.Text
 
             Dim VoiceMode As Integer = Settings.Get(Of Integer)("NeoLVoiceMode")
             If VoiceMode = 1 Then
@@ -202,8 +203,34 @@ Public Class PageOtherNeoL
 
     Private Sub TextInviteCode_ValidatedTextChanged(sender As Object, e As RoutedEventArgs) Handles TextInviteCode.ValidatedTextChanged
         If IsInitializing Then Return
+        PassInviteCode.Password = TextInviteCode.Text
         Settings.Set("NeoLInviteCode", TextInviteCode.Text.Trim())
     End Sub
+
+    Private Sub PassInviteCode_PasswordChanged(sender As Object, e As RoutedEventArgs) Handles PassInviteCode.PasswordChanged
+        If IsInitializing Then Return
+        TextInviteCode.Text = PassInviteCode.Password
+        Settings.Set("NeoLInviteCode", PassInviteCode.Password.Trim())
+    End Sub
+
+    ''' <summary>管理员码默认圆点遮罩，点显示/隐藏切换明文。</summary>
+    Private Sub BtnToggleInviteCode_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnToggleInviteCode.Click
+        If PassInviteCode.Visibility = Visibility.Visible Then
+            TextInviteCode.Text = PassInviteCode.Password
+            PassInviteCode.Visibility = Visibility.Collapsed
+            TextInviteCode.Visibility = Visibility.Visible
+            BtnToggleInviteCode.Text = "隐藏"
+        Else
+            PassInviteCode.Password = TextInviteCode.Text
+            TextInviteCode.Visibility = Visibility.Collapsed
+            PassInviteCode.Visibility = Visibility.Visible
+            BtnToggleInviteCode.Text = "显示"
+        End If
+    End Sub
+
+    Private Function GetInviteCode() As String
+        Return If(PassInviteCode.Visibility = Visibility.Visible, PassInviteCode.Password, TextInviteCode.Text).Trim()
+    End Function
 
     Private Async Sub BtnVoiceConnect_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnVoiceConnect.Click
         If IsVoiceBusy Then Return
@@ -217,7 +244,7 @@ Public Class PageOtherNeoL
         End If
 
         '免码直连：管理员码可选填，名字取当前游戏账号名
-        Dim Code As String = TextInviteCode.Text.Trim()
+        Dim Code As String = GetInviteCode()
         Dim GameName As String = McLoginName()
         If String.IsNullOrWhiteSpace(GameName) AndAlso String.IsNullOrEmpty(Code) Then
             Hint("请先在启动页设置游戏账号名", HintType.Red)

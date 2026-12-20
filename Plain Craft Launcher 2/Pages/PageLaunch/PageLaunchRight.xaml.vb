@@ -519,12 +519,6 @@ Public Class PageLaunchRight
                 BtnVoiceConnect.Text = "断开语音"
                 BtnVoiceConnect.ColorType = MyButton.ColorState.Red
         End Select
-        '免码直连：管理员码输入框可选填，未连接时显示
-        Dim SavedCode As String = Settings.Get(Of String)("NeoLInviteCode")
-        TextVoiceInviteCode.Visibility = (State = VoiceConnectionState.Disconnected).ToVisibility
-        If String.IsNullOrWhiteSpace(TextVoiceInviteCode.Text) AndAlso Not String.IsNullOrWhiteSpace(SavedCode) Then
-            TextVoiceInviteCode.Text = SavedCode
-        End If
         RenderVoiceMembers(ModNeoL.Voice.GetMembersSnapshot())
     End Sub
 
@@ -552,10 +546,8 @@ Public Class PageLaunchRight
             Return
         End If
         '免码直连：管理员码可选填，名字取当前游戏账号名
-        Dim Code As String = If(TextVoiceInviteCode.Visibility = Visibility.Visible,
-                                TextVoiceInviteCode.Text.Trim(),
-                                Settings.Get(Of String)("NeoLInviteCode"))
-        Code = If(Code, "").Trim()
+        '管理员码在更多→森域长物页填写并记住，主页连接自动带上
+        Dim Code As String = If(Settings.Get(Of String)("NeoLInviteCode"), "").Trim()
         Dim GameName As String = McLoginName()
         If String.IsNullOrWhiteSpace(GameName) AndAlso String.IsNullOrEmpty(Code) Then
             Hint("请先在启动页设置游戏账号名", HintType.Red)
@@ -570,9 +562,7 @@ Public Class PageLaunchRight
             If Not VerifyResult.Ok Then
                 LabVoiceStatus.Text = VerifyResult.ErrorMessage
                 Hint(VerifyResult.ErrorMessage, HintType.Red)
-                '保存的邀请码可能已失效，露出输入框让用户改
-                TextVoiceInviteCode.Text = Code
-                TextVoiceInviteCode.Visibility = Visibility.Visible
+                If Not String.IsNullOrEmpty(Code) Then Hint("管理员码可能已失效，可在更多→森域长物页修改", HintType.Red)
                 Return
             End If
             LabVoiceStatus.Text = $"身份已确认（{VerifyResult.Name}{If(VerifyResult.Admin, " · Root", "")}），正在连接语音频道……"
