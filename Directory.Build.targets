@@ -1,6 +1,8 @@
 <Project>
-  <PropertyGroup Condition="'$(TargetFrameworkVersion)' == 'v4.8'">
-    <VBRuntime>Embed</VBRuntime>
-    <AdditionalLibPaths>$(USERPROFILE)/.nuget/packages/microsoft.netframework.referenceassemblies.net48/1.0.3/build/.NETFramework/v4.8;$(AdditionalLibPaths)</AdditionalLibPaths>
-  </PropertyGroup>
+  <ItemGroup Condition="'$(TargetFrameworkVersion)' == 'v4.8'">
+    <Reference Include="netstandard">
+      <HintPath>$(USERPROFILE)\.nuget\packages\microsoft.netframework.referenceassemblies.net48\1.0.3\build\.NETFramework\v4.8\Facades\netstandard.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <Import Project="$(MSBuildSDKsPath)\Microsoft.NET.Sdk.WindowsDesktop\targets\Microsoft.WinFX.targets" Condition="'$(TargetFrameworkVersion)' == 'v4.8' and Exists('$(MSBuildSDKsPath)\Microsoft.NET.Sdk.WindowsDesktop\targets\Microsoft.WinFX.targets')" />
 </Project>
