@@ -7,6 +7,7 @@ Public Module ModBase
 
     '下列版本信息由更新器自动修改
     Public Const VersionBaseName As String = "2.14.0.0 森域长物修改版" '显示用版本名
+    Public Const VersionBaseNameAscii As String = "2.14.0.0-NeoL" 'HTTP 头等协议标识用，必须为 ASCII
     Public Const CommitHash As String = "" 'Commit Hash，由 GitHub Workflow 自动替换
 #If RELEASE Then
     Public Const VersionCode As Integer = 411 '正式版
