@@ -37,19 +37,54 @@ Public Module ModNeoLPack
     End Function
 
     Public Function IsCustom() As Boolean
+        Dim Mode As String = Settings.Get(Of String)("NeoLPackMode")
+        If Mode = "custom" Then Return True
+        If Mode = "preset" Then Return False
+        '旧版兼容：无模式记录时，有自定义集合即自定义
         Return Settings.Get(Of String)("NeoLPackCustom") <> ""
     End Function
 
-    ''' <summary>切换预设（手动记住，清自定义）。</summary>
+    ''' <summary>切换预设（手动记住；自定义改动保留，切回自定义时恢复）。</summary>
     Public Sub SetPreset(Preset As String)
         Settings.Set("NeoLPackPreset", Preset)
-        Settings.Set("NeoLPackCustom", "")
+        Settings.Set("NeoLPackMode", "preset")
+    End Sub
+
+    ''' <summary>进入自定义：已有改动直接恢复；没有则以当前预设选择为起点。</summary>
+    Public Sub SetCustomMode(Manifest As PackManifest)
+        Settings.Set("NeoLPackMode", "custom")
+        If Settings.Get(Of String)("NeoLPackCustom") = "" AndAlso Manifest?.Files IsNot Nothing Then
+            Dim Ids As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            For Each Entry In Manifest.Files
+                If Entry IsNot Nothing AndAlso Entry.Group <> "core" AndAlso
+                   Not String.IsNullOrWhiteSpace(Entry.Id) AndAlso
+                   If(EffectivePreset() = PresetFull, Entry.PresetFull, Entry.PresetLite) Then
+                    Ids.Add(Entry.Id)
+                End If
+            Next
+            Settings.Set("NeoLPackCustom", If(Ids.Count = 0, "-", String.Join(",", Ids.OrderBy(Function(I) I))))
+        End If
     End Sub
 
     ''' <summary>恢复当前预设（一键还原，清自定义）。</summary>
     Public Sub RestorePreset()
         Settings.Set("NeoLPackCustom", "")
+        Settings.Set("NeoLPackMode", "preset")
     End Sub
+
+    ''' <summary>自定义相对当前预设改动了几组分类（下拉框显示用）。</summary>
+    Public Function CustomChangedGroupCount(Manifest As PackManifest) As Integer
+        If Manifest?.Files Is Nothing OrElse Not IsCustom() Then Return 0
+        Dim Count As Integer = 0
+        For Each Group In New String() {"scenery", "building", "decor", "extra"}
+            Dim Changed As Boolean = Manifest.Files.Any(
+                Function(F) F IsNot Nothing AndAlso
+                            String.Equals(F.Group, Group, StringComparison.OrdinalIgnoreCase) AndAlso
+                            IsSelected(F) <> If(EffectivePreset() = PresetFull, F.PresetFull, F.PresetLite))
+            If Changed Then Count += 1
+        Next
+        Return Count
+    End Function
 
     Private Function CustomIds() As HashSet(Of String)
         Dim Raw As String = Settings.Get(Of String)("NeoLPackCustom")
@@ -65,7 +100,7 @@ Public Module ModNeoLPack
     Public Function IsSelected(Entry As PackFileEntry) As Boolean
         If Entry Is Nothing Then Return False
         If Entry.Group = "core" OrElse String.IsNullOrWhiteSpace(Entry.Id) Then Return True
-        If IsCustom() Then Return CustomIds().Contains(Entry.Id)
+        If IsCustom() AndAlso Settings.Get(Of String)("NeoLPackCustom") <> "" Then Return CustomIds().Contains(Entry.Id)
         Return If(EffectivePreset() = PresetFull, Entry.PresetFull, Entry.PresetLite)
     End Function
 

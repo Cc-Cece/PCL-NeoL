@@ -1,7 +1,7 @@
 {
-  "packVersion": "2.0.0",
-  "updatedAt": "2026-12-20T15:33:53+08:00",
-  "changelog": "整合包 2.0：基于 Aer晨QwQ AC26.3 选型，完整版/轻量版两预设+可选分类（风景沉浸/建筑生电/额外增强），按电脑配置自动推荐，可自定义勾选。模组直链 Modrinth 官方 CDN。星光 ScalableLux 与更好的进度暂无 26.3 正式版，未收录。",
+  "packVersion": "2.1.0",
+  "updatedAt": "2026-12-20T15:58:39+08:00",
+  "changelog": "整合包 2.1：远程下发配置第一批——SVC 按键说话左 Alt、Xaero 小地图、MiniHUD 坐标光照、视距 12 与光影默认关、玉简洁显示、动态光源手持发光、按键统一表；首次写入不覆盖玩家改动，合并项版本升级才重推。",
   "credit": "模组选型基于 Aer晨QwQ 的 AC26.3 基础整合包",
   "minecraft": "26.3",
   "loader": {
@@ -1056,10 +1056,10 @@
     {
       "id": "minihud",
       "name": "MiniHUD",
-      "group": "building",
-      "presetFull": true,
+      "group": "extra",
+      "presetFull": false,
       "presetLite": false,
-      "note": "",
+      "note": "光照/坐标信息显示",
       "path": "mods/minihud.jar",
       "url": "https://cdn.modrinth.com/data/UMxybHE8/versions/lnMrr7fA/minihud-fabric-26.3-0.41.3.jar",
       "sha256": "90229225a93983900f4423356632f02ecb50e85845c880f1284922cfcd849233",
@@ -1154,5 +1154,86 @@
       }
     }
   ],
-  "configs": []
+  "configs": [
+    {
+      "path": "options.txt",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "",
+      "content": "renderDistance:12\nsimulationDistance:12\nparticles:1\nkey_key.push_to_talk:key.keyboard.left.alt\nkey_key.voice_chat:key.keyboard.v\nkey_key.mute_microphone:key.keyboard.comma\nkey_key.disable_voice_chat:key.keyboard.n\nkey_key.hide_icons:key.keyboard.unknown\nkey_key.ok_zoomer.zoom:key.keyboard.c\nkey_key.saveToolbarActivator:key.keyboard.unknown\nkey_gui.xaero_open_map:key.keyboard.m\nkey_gui.xaero_new_waypoint:key.keyboard.b\nkey_gui.xaero_waypoints_key:key.keyboard.u\nkey_gui.xaero_enlarge_map:key.keyboard.z\nkey_gui.xaero_minimap_settings:key.keyboard.y\nkey_iris.keybind.toggleShaders:key.keyboard.k\n",
+      "sha256": "fbd2f27587fbcebc895d881d4ad483a3a683710a638680c5ba9390590063a20c"
+    },
+    {
+      "path": "config/voicechat/voicechat-client.properties",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "simple-voice-chat",
+      "content": "config_version=1\nonboarding_finished=true\nvoice_chat_volume=1.0\nvoice_activation_threshold=-50.0\nvoice_activity_detection=true\nmicrophone_gain=0.0\nautomatic_gain_control=true\nmicrophone_activation_type=PTT\ndenoiser=true\nshow_hud_icons=true\nshow_nametag_icons=true\nhud_icon_pos_x=16\nhud_icon_pos_y=-16\nhud_icon_scale=1.0\n",
+      "sha256": "ef9729c07445fecf9d68c057de1609b0d387f6fef1846bc9de1ed6a858c57b89"
+    },
+    {
+      "path": "config/xaero/minimap/profiles/default.cfg",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "xaeros-minimap",
+      "content": "display_minimap = true\ndisplay_radar = true\ntracked_players_on_minimap = true\ntracked_players_in_world = true\nwaypoints_in_world = true\nwaypoints_on_minimap = true\ndeathpoints = true\nminimap_zoom = 1\nminimap_shape = 0\nminimap_opacity = 100\nminimap_north_locked = false\n",
+      "sha256": "a638a8c7f255ff0d126ccfc421a656e015a6c1471d363a1e4874566279873186"
+    },
+    {
+      "path": "config/xaero/world-map/profiles/default.cfg",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "xaeros-world-map",
+      "content": "display_coordinates = true\nwaypoints = true\nrender_waypoints = true\ndisplay_tracked_players = true\ndisplay_player_as_arrow = true\ndisplay_zoom = true\n",
+      "sha256": "2315c361e73267cc21ba597792fcf0ee5abaf943c75815411c81187afebc7a81"
+    },
+    {
+      "path": "config/minihud.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "minihud",
+      "content": "{\n  \"Generic\": {\n    \"hudAlignment\": \"top_left\",\n    \"fontScale\": 0.5,\n    \"mainRenderingToggle\": {\n      \"enabled\": true,\n      \"hotkey\": {\n        \"keys\": \"H\"\n      }\n    }\n  },\n  \"GenericHotkeys\": {\n    \"openConfigGui\": {\n      \"keys\": \"H,C\"\n    },\n    \"inventoryPreview\": {\n      \"keys\": \"\"\n    }\n  },\n  \"InfoTypeToggles\": {\n    \"infoCoordinates\": true,\n    \"infoFacing\": true,\n    \"infoLightLevel\": true,\n    \"infoFPS\": false\n  }\n}\n",
+      "sha256": "64e4404a8b246e181961d604046d5443fb1842c743da8f6c0776562f16a6c5c7"
+    },
+    {
+      "path": "config/litematica.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "litematica",
+      "content": "{\n  \"Hotkeys\": {\n    \"openGuiMainMenu\": {\n      \"keys\": \"LEFT_CONTROL,M\"\n    },\n    \"print\": {\n      \"keys\": \"LEFT_CONTROL,V\"\n    },\n    \"togglePrintingMode\": {\n      \"keys\": \"\"\n    }\n  }\n}\n",
+      "sha256": "ede798a7613a1a5d8b06dbdbd919b231a7d26457842cdd89d0370be4baf8c27f"
+    },
+    {
+      "path": "config/iris.properties",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "iris",
+      "content": "enableShaders=false\ndisableUpdateMessage=true\n",
+      "sha256": "99cef3fae39b3a33a0065cfae17b70ac825e1cce5b709cbc843c39401359001b"
+    },
+    {
+      "path": "config/sodium-options.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "sodium",
+      "content": "{\n  \"performance\": {\n    \"animate_only_visible_textures\": true,\n    \"use_entity_culling\": true,\n    \"use_fog_occlusion\": true,\n    \"use_block_face_culling\": true\n  }\n}\n",
+      "sha256": "a94980201efba15341cdcea09e931b5b4d144c30ce5c1db67301c01c4dfc5493"
+    },
+    {
+      "path": "config/jade/jade.json",
+      "policy": "default",
+      "version": 1,
+      "requiresId": "jade",
+      "content": "{\n  \"enableProfiles\": false,\n  \"profileIndex\": 0,\n  \"general\": {\n    \"displayTooltip\": true,\n    \"displayBlocks\": true,\n    \"displayEntities\": true,\n    \"displayBosses\": true,\n    \"displayMode\": \"LITE\",\n    \"fluidMode\": \"ANY\",\n    \"perspectiveMode\": \"CAMERA\",\n    \"extendedReach\": 0.0,\n    \"debug\": false,\n    \"itemModNameTooltip\": true,\n    \"bossBarOverlapMode\": \"PUSH_DOWN\",\n    \"builtinCamouflage\": true,\n    \"hideFromTabList\": true,\n    \"hideFromGUIs\": true\n  },\n  \"overlay\": {\n    \"activeTheme\": \"jade:dark\",\n    \"overlayPosX\": 0.5,\n    \"overlayPosY\": 1.0,\n    \"overlayScale\": 1.0,\n    \"overlayAnchorX\": 0.5,\n    \"overlayAnchorY\": 0.0,\n    \"autoScaleThreshold\": 0.4,\n    \"alpha\": 0.7,\n    \"iconMode\": \"TOP\",\n    \"animation\": true,\n    \"disappearingDelay\": 0.0\n  },\n  \"formatting\": {\n    \"itemModNameStyle\": {\n      \"color\": \"blue\",\n      \"italic\": true\n    }\n  },\n  \"accessibility\": {\n    \"enableTextToSpeech\": false,\n    \"ttsMode\": \"TOGGLE\",\n    \"enableAccessibilityPlugin\": false,\n    \"textBackgroundOpacity\": 0.0,\n    \"flipMainHand\": false,\n    \"narrateKeys\": false,\n    \"alwaysListMode\": false\n  },\n  \"plugin\": {\n    \"jade\": {\n      \"coordinates.rel\": false,\n      \"mod_name.translated\": true,\n      \"registry_name.special\": false,\n      \"block_states\": false,\n      \"distance\": false,\n      \"object_name\": true,\n      \"block_face\": false,\n      \"coordinates\": false,\n      \"registry_name\": \"OFF\",\n      \"block_properties\": false,\n      \"loot_table\": false,\n      \"mod_name\": \"ON\"\n    }\n  }\n}\n",
+      "sha256": "13a0b81b456dd6814c5384c53500d0ae1ac434b55b2170dbf95a46b68a703b43"
+    },
+    {
+      "path": "config/lambdynlights.toml",
+      "policy": "default",
+      "version": 1,
+      "requiresId": "lambdynamiclights",
+      "content": "# LambDynamicLights configuration.\n# The dynamic lights mode\nmode = \"fast\"\n\n# The chunk rebuild scheduler mode (immediate, culling).\nchunk_rebuild_scheduler = \"culling\"\n\n[adaptive_ticking]\n\tslow = 5\n\tslower = 8\n\tbackground_sleep = true\n\n# Light sources settings.\n[light_sources]\n\t# Enable entities light source.\n\tentities = true\n\t# Enable first-person player light source (held items glow).\n\tself = true\n\twater_sensitive_check = true\n\tcreeper = \"simple\"\n\ttnt = \"off\"\n\tbeam = true\n\tfirefly = true\n\tguardian_laser = true\n\tsonic_boom = true\n\tglowing_effect = true\n",
+      "sha256": "f4637d0d19df11d63fbab6584e64ca0af8174b4c3198cbf7b82437b2ec6a25de"
+    }
+  ]
 }

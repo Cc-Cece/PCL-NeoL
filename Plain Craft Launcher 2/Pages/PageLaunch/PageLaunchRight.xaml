@@ -43,11 +43,11 @@
                                     <Rectangle Grid.Column="0" RadiusX="3" RadiusY="3" Fill="{DynamicResource ColorBrush3}" />
                                 </Grid>
                             </Border>
-                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                                <local:MyButton x:Name="BtnPresetFull" Height="32" MinWidth="105" Padding="13,0" Text="完整版" />
-                                <local:MyButton x:Name="BtnPresetLite" Height="32" MinWidth="105" Padding="13,0" Margin="10,0,0,0" Text="轻量版" />
-                                <local:MyButton x:Name="BtnPackOptions" Height="32" MinWidth="105" Padding="13,0" Margin="10,0,0,0" Text="自定义选项" />
-                            </StackPanel>
+                            <local:MyComboBox x:Name="ComboPackMode" Height="32" Width="400" HorizontalAlignment="Left" Margin="0,14,0,0">
+                                <local:MyComboBoxItem x:Name="ItemModeFull" Content="完整版" />
+                                <local:MyComboBoxItem x:Name="ItemModeLite" Content="轻量版" />
+                                <local:MyComboBoxItem x:Name="ItemModeCustom" Content="自定义选项" />
+                            </local:MyComboBox>
                             <TextBlock x:Name="LabPackPreset" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
                                        TextWrapping="Wrap" Margin="0,8,0,0" />
                             <StackPanel x:Name="PanPackOptions" Margin="0,6,0,0" Visibility="Collapsed" />

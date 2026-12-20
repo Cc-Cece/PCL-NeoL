@@ -17,6 +17,7 @@ Public Class PageLaunchRight
     Private LatestPackVersion As String = ""
     Private PackManifestCache As PackManifest = Nothing
     Private IsBuildingPackOptions As Boolean = False
+    Private IsUpdatingPackMode As Boolean = False
 
     ''' <summary>选择已改但尚未同步（持久化，重启后仍提示应用）。</summary>
     Private Property IsSelectionDirty As Boolean
@@ -280,36 +281,60 @@ Public Class PageLaunchRight
             If Manifest IsNot Nothing Then
                 PackManifestCache = Manifest
                 UpdateDownloadCard()
-                If PanPackOptions.Visibility = Visibility.Visible Then BuildPackOptions()
+                If ModNeoLPack.IsCustom() Then ShowPackOptions()
             End If
         Catch ex As Exception
             Logger.Warn(ex, "拉取整合包清单渲染自定义选项失败")
         End Try
     End Sub
 
+    ''' <summary>下拉选择框：完整版/轻量版/自定义；推荐标记随本机配置，手动改过记住选择。</summary>
     Private Sub UpdatePresetUi()
         Dim Preset As String = ModNeoLPack.EffectivePreset()
-        BtnPresetFull.ColorType = If(Preset = ModNeoLPack.PresetFull AndAlso Not ModNeoLPack.IsCustom(),
-                                     MyButton.ColorState.Highlight, MyButton.ColorState.Normal)
-        BtnPresetLite.ColorType = If(Preset = ModNeoLPack.PresetLite AndAlso Not ModNeoLPack.IsCustom(),
-                                     MyButton.ColorState.Highlight, MyButton.ColorState.Normal)
-        BtnRestorePreset.Visibility = ModNeoLPack.IsCustom().ToVisibility
-        Dim PresetName As String = If(Preset = ModNeoLPack.PresetFull, "完整版", "轻量版")
-        Dim Source As String = If(ModNeoLPack.ManualPreset() <> "", "手动选择", "按本机配置自动推荐（内存与核心数）")
-        Dim SizeText As String = If(PackManifestCache Is Nothing, "",
-                                    $"，约 {ModNeoLPack.SizeText(ModNeoLPack.SelectedSize(PackManifestCache))}")
-        LabPackPreset.Text = If(ModNeoLPack.IsCustom(),
-                                $"当前：自定义（基于{PresetName}）{SizeText}，点「恢复预设」还原",
-                                $"当前：{PresetName}（{Source}）{SizeText}")
+        Dim Recommended As String = ModNeoLPack.AutoPreset()
+        Dim Custom As Boolean = ModNeoLPack.IsCustom()
+        Dim SizeSuffix As String = If(PackManifestCache Is Nothing, "",
+                                      $" · 约 {ModNeoLPack.SizeText(ModNeoLPack.SelectedSize(PackManifestCache))}")
+        Dim ChangedGroups As Integer = ModNeoLPack.CustomChangedGroupCount(PackManifestCache)
+
+        IsUpdatingPackMode = True
+        Try
+            ItemModeFull.Content = "完整版" & If(Recommended = ModNeoLPack.PresetFull, "（推荐）", "") &
+                If(Not Custom AndAlso Preset = ModNeoLPack.PresetFull, SizeSuffix, " · 适合 16GB 内存以上")
+            ItemModeLite.Content = "轻量版" & If(Recommended = ModNeoLPack.PresetLite, "（推荐）", "") &
+                If(Not Custom AndAlso Preset = ModNeoLPack.PresetLite, SizeSuffix, " · 适合低配")
+            ItemModeCustom.Content = If(Custom,
+                $"自定义选项 · 已改 {ChangedGroups} 组{SizeSuffix}",
+                "自定义选项 · 展开分类逐个勾")
+            ComboPackMode.SelectedIndex = If(Custom, 2, If(Preset = ModNeoLPack.PresetFull, 0, 1))
+        Finally
+            IsUpdatingPackMode = False
+        End Try
+
+        BtnRestorePreset.Visibility = Custom.ToVisibility
+        Dim SizeText As String = If(PackManifestCache Is Nothing, "体积待清单加载",
+                                    $"约 {ModNeoLPack.SizeText(ModNeoLPack.SelectedSize(PackManifestCache))}")
+        LabPackPreset.Text = If(Custom,
+            $"{SizeText} · 分类开关改动保留，切回预设可随时恢复",
+            If(Preset = ModNeoLPack.PresetFull,
+               $"{SizeText} · 含风景沉浸、建筑生电与装饰分类",
+               $"{SizeText} · 只装核心优化、功能与语音"))
+        If Not Custom Then PanPackOptions.Visibility = Visibility.Collapsed
     End Sub
 
-    Private Sub BtnPresetFull_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnPresetFull.Click
-        ModNeoLPack.SetPreset(ModNeoLPack.PresetFull)
-        OnPackSelectionChanged()
-    End Sub
-
-    Private Sub BtnPresetLite_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnPresetLite.Click
-        ModNeoLPack.SetPreset(ModNeoLPack.PresetLite)
+    Private Sub ComboPackMode_SelectionChanged(sender As Object, e As SelectionChangedEventArgs) Handles ComboPackMode.SelectionChanged
+        If IsUpdatingPackMode OrElse IsInitializing Then Return
+        Select Case ComboPackMode.SelectedIndex
+            Case 0
+                ModNeoLPack.SetPreset(ModNeoLPack.PresetFull)
+            Case 1
+                ModNeoLPack.SetPreset(ModNeoLPack.PresetLite)
+            Case 2
+                ModNeoLPack.SetCustomMode(PackManifestCache)
+                ShowPackOptions()
+            Case Else
+                Return
+        End Select
         OnPackSelectionChanged()
     End Sub
 
@@ -318,19 +343,16 @@ Public Class PageLaunchRight
         OnPackSelectionChanged()
     End Sub
 
-    Private Sub BtnPackOptions_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnPackOptions.Click
-        Dim Show As Boolean = PanPackOptions.Visibility <> Visibility.Visible
-        PanPackOptions.Visibility = Show.ToVisibility
-        BtnPackOptions.Text = If(Show, "收起选项", "自定义选项")
-        If Show Then
-            If PackManifestCache Is Nothing Then
-                PanPackOptions.Children.Clear()
-                PanPackOptions.Children.Add(New TextBlock With {
-                    .Text = "正在获取模组清单……", .Margin = New Thickness(0, 6, 0, 0)})
-                LoadPackManifestAsync()
-            Else
-                BuildPackOptions()
-            End If
+    ''' <summary>自定义模式下展开分类开关区（清单未到先显示加载中）。</summary>
+    Private Sub ShowPackOptions()
+        PanPackOptions.Visibility = Visibility.Visible
+        If PackManifestCache Is Nothing Then
+            PanPackOptions.Children.Clear()
+            PanPackOptions.Children.Add(New TextBlock With {
+                .Text = "正在获取模组清单……", .Margin = New Thickness(0, 6, 0, 0)})
+            LoadPackManifestAsync()
+        Else
+            BuildPackOptions()
         End If
     End Sub
 

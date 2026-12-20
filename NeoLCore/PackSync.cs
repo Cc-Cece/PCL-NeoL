@@ -8,6 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace NeoLCore
 {
@@ -106,10 +107,23 @@ namespace NeoLCore
         public string Sha256 { get; set; } = string.Empty;
 
         /// <summary>
-        /// 配置策略：force（强制同步）或 default（仅首次写入）。
+        /// 配置策略：default（首次写入、之后不覆盖）、force（每次同步覆盖，
+        /// 仅服务器相关项）、merge（只合并指定键、保留其余设置，版本升级时重推）。
         /// </summary>
         [JsonProperty("policy")]
         public string Policy { get; set; } = "default";
+
+        /// <summary>配置版本号；merge 策略靠它增量推送，本地已应用同版则跳过。</summary>
+        [JsonProperty("version")]
+        public int Version { get; set; } = 1;
+
+        /// <summary>内嵌配置内容（小文件直接随清单下发，免单独托管）；为空时用 url 下载。</summary>
+        [JsonProperty("content")]
+        public string Content { get; set; } = string.Empty;
+
+        /// <summary>依赖的模组 id：该模组未被选中安装时跳过此配置；为空表示始终应用。</summary>
+        [JsonProperty("requiresId")]
+        public string RequiresId { get; set; } = string.Empty;
     }
 
     /// <summary>
@@ -128,6 +142,10 @@ namespace NeoLCore
         /// </summary>
         [JsonProperty("managedFiles")]
         public Dictionary<string, string> ManagedFiles { get; set; } = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>已应用的远程配置版本：相对路径 -> 版本号（merge 增量推送依据）。</summary>
+        [JsonProperty("configVersions")]
+        public Dictionary<string, int> ConfigVersions { get; set; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
     }
 
     public sealed class PackSyncProgressEventArgs : EventArgs
@@ -248,6 +266,9 @@ namespace NeoLCore
                 state.ManagedFiles = state.ManagedFiles == null
                     ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                     : new Dictionary<string, string>(state.ManagedFiles, StringComparer.OrdinalIgnoreCase);
+                state.ConfigVersions = state.ConfigVersions == null
+                    ? new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase)
+                    : new Dictionary<string, int>(state.ConfigVersions, StringComparer.OrdinalIgnoreCase);
                 return state;
             }
             catch
@@ -308,26 +329,28 @@ namespace NeoLCore
                     {
                         RelativePath = NormalizeRelativePath(f.Path),
                         Url = f.Url.Trim(),
-                        Sha256 = (f.Sha256 ?? string.Empty).Trim().ToLowerInvariant(),
-                        IsDefaultOnly = false
+                        Sha256 = (f.Sha256 ?? string.Empty).Trim().ToLowerInvariant()
                     });
                 }
 
+                // 远程配置单独处理（default/force/merge 三档策略）；依赖模组未选中则跳过
+                var configItems = new List<PackConfigEntry>();
                 foreach (var c in manifest.Configs)
                 {
-                    if (c == null || string.IsNullOrWhiteSpace(c.Path) || string.IsNullOrWhiteSpace(c.Url))
+                    if (c == null || string.IsNullOrWhiteSpace(c.Path))
                         continue;
-
-                    items.Add(new SyncTarget
-                    {
-                        RelativePath = NormalizeRelativePath(c.Path),
-                        Url = c.Url.Trim(),
-                        Sha256 = (c.Sha256 ?? string.Empty).Trim().ToLowerInvariant(),
-                        IsDefaultOnly = string.Equals(c.Policy, "default", StringComparison.OrdinalIgnoreCase)
-                    });
+                    if (string.IsNullOrWhiteSpace(c.Content) && string.IsNullOrWhiteSpace(c.Url))
+                        continue;
+                    if (selectedIds != null && !string.IsNullOrWhiteSpace(c.RequiresId) &&
+                        !selectedIds.Contains(c.RequiresId) &&
+                        !manifest.Files.Any(f => string.Equals(f.Id, c.RequiresId, StringComparison.OrdinalIgnoreCase) &&
+                                                 string.Equals(f.Group, "core", StringComparison.OrdinalIgnoreCase)))
+                        continue;
+                    configItems.Add(c);
                 }
 
-                var total = items.Count;
+                var total = items.Count + configItems.Count;
+                var newConfigVersions = new Dictionary<string, int>(localState.ConfigVersions, StringComparer.OrdinalIgnoreCase);
                 var newManaged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 var currentManifestPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -343,18 +366,7 @@ namespace NeoLCore
                         continue;
                     }
 
-                    if (!item.IsDefaultOnly)
-                    {
-                        currentManifestPaths.Add(item.RelativePath);
-                    }
-
-                    // default 策略的配置文件仅在首次不存在时写入，之后不覆盖也不受删管
-                    if (item.IsDefaultOnly && File.Exists(localPath))
-                    {
-                        result.SkippedCount++;
-                        ReportProgress(i + 1, total, item.RelativePath, $"保留已有配置：{item.RelativePath}");
-                        continue;
-                    }
+                    currentManifestPaths.Add(item.RelativePath);
 
                     // 检查本地文件是否已与清单哈希一致
                     if (File.Exists(localPath) && !string.IsNullOrEmpty(item.Sha256))
@@ -363,8 +375,7 @@ namespace NeoLCore
                         if (string.Equals(existingHash, item.Sha256, StringComparison.OrdinalIgnoreCase))
                         {
                             result.SkippedCount++;
-                            if (!item.IsDefaultOnly)
-                                newManaged[item.RelativePath] = item.Sha256;
+                            newManaged[item.RelativePath] = item.Sha256;
                             ReportProgress(i + 1, total, item.RelativePath, $"已是最新：{item.RelativePath}");
                             continue;
                         }
@@ -376,17 +387,94 @@ namespace NeoLCore
                     if (downloadedHash != null)
                     {
                         result.DownloadedCount++;
-                        if (!item.IsDefaultOnly)
-                            newManaged[item.RelativePath] = downloadedHash;
+                        newManaged[item.RelativePath] = downloadedHash;
                         ReportProgress(i + 1, total, item.RelativePath, $"已更新：{item.RelativePath}");
                     }
                     else
                     {
                         result.FailedFiles.Add(item.RelativePath);
                         // 失败时保留旧受管哈希记录，避免后续误删或丢失状态
-                        if (!item.IsDefaultOnly && localState.ManagedFiles.TryGetValue(item.RelativePath, out var oldHash))
+                        if (localState.ManagedFiles.TryGetValue(item.RelativePath, out var oldHash))
                             newManaged[item.RelativePath] = oldHash;
                         ReportProgress(i + 1, total, item.RelativePath, $"下载失败（已保留旧版）：{item.RelativePath}");
+                    }
+                }
+
+                // 远程配置：按策略写入/合并，记录已应用版本供增量推送
+                for (int ci = 0; ci < configItems.Count; ci++)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var entry = configItems[ci];
+                    var relPath = NormalizeRelativePath(entry.Path);
+                    var progressIndex = items.Count + ci;
+                    if (!TryResolveSafePath(fullGameDir, relPath, out var configPath))
+                    {
+                        result.FailedFiles.Add($"{relPath}（非法路径）");
+                        continue;
+                    }
+
+                    var policy = (entry.Policy ?? "default").Trim().ToLowerInvariant();
+                    var version = entry.Version <= 0 ? 1 : entry.Version;
+                    var appliedVersion = newConfigVersions.TryGetValue(relPath, out var av) ? av : 0;
+                    var exists = File.Exists(configPath);
+
+                    if (policy == "default" && exists)
+                    {
+                        result.SkippedCount++;
+                        ReportProgress(progressIndex + 1, total, relPath, $"保留已有配置：{relPath}");
+                        continue;
+                    }
+                    if (policy == "merge" && exists && appliedVersion >= version)
+                    {
+                        result.SkippedCount++;
+                        ReportProgress(progressIndex + 1, total, relPath, $"配置已是最新：{relPath}");
+                        continue;
+                    }
+
+                    var content = await GetConfigContentAsync(entry, cancellationToken).ConfigureAwait(false);
+                    if (content == null)
+                    {
+                        result.FailedFiles.Add(relPath);
+                        ReportProgress(progressIndex + 1, total, relPath, $"配置获取失败（已保留旧版）：{relPath}");
+                        continue;
+                    }
+
+                    try
+                    {
+                        string finalContent;
+                        if (policy == "merge" && exists)
+                        {
+                            var existing = File.ReadAllText(configPath, Encoding.UTF8);
+                            finalContent = MergeConfigContent(existing, content);
+                        }
+                        else
+                        {
+                            finalContent = content;
+                        }
+
+                        var unchanged = exists && string.Equals(
+                            NormalizeLineEndings(File.ReadAllText(configPath, Encoding.UTF8)),
+                            NormalizeLineEndings(finalContent), StringComparison.Ordinal);
+                        if (unchanged)
+                        {
+                            result.SkippedCount++;
+                        }
+                        else
+                        {
+                            WriteTextAtomic(configPath, finalContent);
+                            result.DownloadedCount++;
+                        }
+                        newConfigVersions[relPath] = version;
+                        ReportProgress(progressIndex + 1, total, relPath, $"已应用配置：{relPath}");
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch
+                    {
+                        result.FailedFiles.Add(relPath);
+                        ReportProgress(progressIndex + 1, total, relPath, $"配置写入失败（已保留旧版）：{relPath}");
                     }
                 }
 
@@ -416,7 +504,8 @@ namespace NeoLCore
                 {
                     PackVersion = result.FailedFiles.Count == 0 ? manifest.PackVersion : localState.PackVersion,
                     UpdatedAt = result.FailedFiles.Count == 0 ? manifest.UpdatedAt : localState.UpdatedAt,
-                    ManagedFiles = newManaged
+                    ManagedFiles = newManaged,
+                    ConfigVersions = newConfigVersions
                 };
                 SaveLocalState(fullGameDir, updatedState);
 
@@ -528,6 +617,166 @@ namespace NeoLCore
             return null;
         }
 
+
+        /// <summary>取配置内容：优先内嵌 content，其次 url 直连下载（自家服务器小文件，不走代理）。</summary>
+        private async Task<string?> GetConfigContentAsync(PackConfigEntry entry, CancellationToken cancellationToken)
+        {
+            if (!string.IsNullOrEmpty(entry.Content))
+                return entry.Content;
+            if (string.IsNullOrWhiteSpace(entry.Url))
+                return null;
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(ManifestTimeoutSeconds));
+                using var response = await ManifestHttpClient.GetAsync(entry.Url.Trim(), timeoutCts.Token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode)
+                    return null;
+                var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+                if (!string.IsNullOrWhiteSpace(entry.Sha256))
+                {
+                    using var sha256 = SHA256.Create();
+                    var hash = BitConverter.ToString(sha256.ComputeHash(bytes)).Replace("-", string.Empty);
+                    if (!string.Equals(hash, entry.Sha256.Trim(), StringComparison.OrdinalIgnoreCase))
+                        return null;
+                }
+                return Encoding.UTF8.GetString(bytes);
+            }
+            catch (OperationCanceledException)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                    throw;
+                return null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// merge 策略合并：JSON 深合并指定键；其余按 key=value / key: value / key = value
+        /// 逐行合并，只改清单里给出的键，保留玩家其他设置与注释行。
+        /// </summary>
+        internal static string MergeConfigContent(string existing, string incoming)
+        {
+            var trimmed = (incoming ?? string.Empty).TrimStart();
+            if (trimmed.StartsWith("{", StringComparison.Ordinal))
+            {
+                try
+                {
+                    var target = JObject.Parse(string.IsNullOrWhiteSpace(existing) ? "{}" : existing);
+                    var patch = JObject.Parse(incoming ?? "{}");
+                    DeepMergeJson(target, patch);
+                    return target.ToString(Formatting.Indented) + "\n";
+                }
+                catch
+                {
+                    // 现有文件不是合法 JSON 时退回逐行合并，避免覆盖玩家文件
+                }
+            }
+
+            var lines = NormalizeLineEndings(existing ?? string.Empty).Split('\n').ToList();
+            // 去掉末尾空行，合并后统一补一个换行
+            while (lines.Count > 0 && lines[lines.Count - 1].Length == 0)
+                lines.RemoveAt(lines.Count - 1);
+
+            foreach (var rawLine in NormalizeLineEndings(incoming ?? string.Empty).Split('\n'))
+            {
+                var line = rawLine.TrimEnd('\r');
+                if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("#", StringComparison.Ordinal))
+                    continue;
+                if (!TrySplitConfigLine(line, out var key, out _))
+                    continue;
+
+                var replaced = false;
+                for (int i = 0; i < lines.Count; i++)
+                {
+                    var existingLine = lines[i].TrimEnd('\r');
+                    if (string.IsNullOrWhiteSpace(existingLine) || existingLine.TrimStart().StartsWith("#", StringComparison.Ordinal))
+                        continue;
+                    if (TrySplitConfigLine(existingLine, out var existingKey, out _) &&
+                        string.Equals(existingKey, key, StringComparison.Ordinal))
+                    {
+                        lines[i] = line;
+                        replaced = true;
+                        break;
+                    }
+                }
+                if (!replaced)
+                    lines.Add(line);
+            }
+            return string.Join("\n", lines) + "\n";
+        }
+
+        private static void DeepMergeJson(JObject target, JObject patch)
+        {
+            foreach (var property in patch.Properties())
+            {
+                if (property.Value is JObject patchObject &&
+                    target[property.Name] is JObject targetObject)
+                {
+                    DeepMergeJson(targetObject, patchObject);
+                }
+                else
+                {
+                    target[property.Name] = property.Value.DeepClone();
+                }
+            }
+        }
+
+        /// <summary>拆一行配置为键与值，兼容 "key = value"（Xaero）、"key=value"（properties）、"key:value"（options.txt）。</summary>
+        private static bool TrySplitConfigLine(string line, out string key, out string value)
+        {
+            key = string.Empty;
+            value = string.Empty;
+            var eqSpace = line.IndexOf(" = ", StringComparison.Ordinal);
+            int sepIndex;
+            int sepLength;
+            if (eqSpace >= 0)
+            {
+                sepIndex = eqSpace;
+                sepLength = 3;
+            }
+            else
+            {
+                var eq = line.IndexOf('=');
+                var colon = line.IndexOf(':');
+                if (eq >= 0 && (colon < 0 || eq < colon))
+                {
+                    sepIndex = eq;
+                    sepLength = 1;
+                }
+                else if (colon >= 0)
+                {
+                    sepIndex = colon;
+                    sepLength = 1;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+            key = line.Substring(0, sepIndex).Trim();
+            value = line.Substring(sepIndex + sepLength).Trim();
+            return key.Length > 0;
+        }
+
+        private static string NormalizeLineEndings(string text)
+            => (text ?? string.Empty).Replace("\r\n", "\n").Replace('\r', '\n');
+
+        private static void WriteTextAtomic(string targetPath, string content)
+        {
+            var parentDir = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(parentDir))
+                Directory.CreateDirectory(parentDir);
+            var tempPath = targetPath + ".neoltmp";
+            File.WriteAllText(tempPath, content, new UTF8Encoding(false));
+            if (File.Exists(targetPath))
+                File.Delete(targetPath);
+            File.Move(tempPath, targetPath);
+        }
+
         private static void SaveLocalState(string gameDir, PackLocalState state)
         {
             try
@@ -625,7 +874,6 @@ namespace NeoLCore
             public string RelativePath { get; set; } = string.Empty;
             public string Url { get; set; } = string.Empty;
             public string Sha256 { get; set; } = string.Empty;
-            public bool IsDefaultOnly { get; set; }
         }
     }
 }

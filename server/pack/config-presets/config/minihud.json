@@ -1,0 +1,26 @@
+{
+  "Generic": {
+    "hudAlignment": "top_left",
+    "fontScale": 0.5,
+    "mainRenderingToggle": {
+      "enabled": true,
+      "hotkey": {
+        "keys": "H"
+      }
+    }
+  },
+  "GenericHotkeys": {
+    "openConfigGui": {
+      "keys": "H,C"
+    },
+    "inventoryPreview": {
+      "keys": ""
+    }
+  },
+  "InfoTypeToggles": {
+    "infoCoordinates": true,
+    "infoFacing": true,
+    "infoLightLevel": true,
+    "infoFPS": false
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "Hotkeys": {
+    "openGuiMainMenu": {
+      "keys": "LEFT_CONTROL,M"
+    },
+    "print": {
+      "keys": "LEFT_CONTROL,V"
+    },
+    "togglePrintingMode": {
+      "keys": ""
+    }
+  }
+}

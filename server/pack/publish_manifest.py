@@ -75,13 +75,41 @@ MODS = [
     ("litematica","litematica","投影 Litematica","building","",False),
     ("litematica-printer","litematica-printer","投影打印机","building","注意服务器规则",False),
     ("tweakeroo","tweakeroo","Tweakeroo","building","",False),
-    ("minihud","minihud","MiniHUD","building","",False),
     ("schematicpreview","schematicpreview","原理图预览","building","",False),
     # 额外增强（默认全关）
     ("distanthorizons","distanthorizons","地平线 Distant Horizons","extra","超远视距，吃内存与 CPU",False),
     ("ambientsounds","ambientsounds","自然音效 AmbientSounds","extra","体积大，环境音效",False),
     ("flashback","flashback","Flashback 录像","extra","体积很大，仅录视频需要",False),
+    ("minihud","minihud","MiniHUD","extra","光照/坐标信息显示",False),
 ]
+
+# 远程下发配置第一批：(相对路径, 策略, 版本, 依赖模组id)；内容在 config-presets/ 下同名文件，
+# 内嵌进 manifest.json 随清单下发（小文件免单独托管）。策略 default 首次写入不覆盖 /
+# force 每次覆盖（服务器统一项）/ merge 只合并指定键、版本升级重推。
+CONFIGS = [
+    ("options.txt", "merge", 1, ""),
+    ("config/voicechat/voicechat-client.properties", "merge", 1, "simple-voice-chat"),
+    ("config/xaero/minimap/profiles/default.cfg", "merge", 1, "xaeros-minimap"),
+    ("config/xaero/world-map/profiles/default.cfg", "merge", 1, "xaeros-world-map"),
+    ("config/minihud.json", "merge", 1, "minihud"),
+    ("config/litematica.json", "merge", 1, "litematica"),
+    ("config/iris.properties", "merge", 1, "iris"),
+    ("config/sodium-options.json", "merge", 1, "sodium"),
+    ("config/jade/jade.json", "default", 1, "jade"),
+    ("config/lambdynlights.toml", "default", 1, "lambdynamiclights"),
+]
+
+def build_configs():
+    base = Path(__file__).with_name("config-presets")
+    out = []
+    for rel, policy, version, requires in CONFIGS:
+        content = (base / rel).read_text(encoding="utf-8")
+        out.append({
+            "path": rel, "policy": policy, "version": version,
+            "requiresId": requires, "content": content,
+            "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
+        })
+    return out
 
 def get_json(url):
     with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
@@ -120,9 +148,22 @@ def download_hashes(url):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pack-version", default="2.0.0")
+    ap.add_argument("--pack-version", default="2.1.0")
     ap.add_argument("--out", default=str(Path(__file__).with_name("manifest.json")))
+    ap.add_argument("--configs-only", action="store_true",
+                    help="只把 config-presets 嵌入现有 manifest 并升版本，不重新拉模组")
     args = ap.parse_args()
+    if args.configs_only:
+        manifest = json.loads(Path(args.out).read_text(encoding="utf-8"))
+        manifest["packVersion"] = args.pack_version
+        manifest["updatedAt"] = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
+        manifest["changelog"] = ("整合包 2.1：远程下发配置第一批——SVC 按键说话左 Alt、Xaero 小地图、"
+            "MiniHUD 坐标光照、视距 12 与光影默认关、玉简洁显示、动态光源手持发光、按键统一表；"
+            "首次写入不覆盖玩家改动，合并项版本升级才重推。")
+        manifest["configs"] = build_configs()
+        Path(args.out).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Wrote {args.out}: packVersion={args.pack_version}, {len(manifest['configs'])} configs embedded, {len(manifest['files'])} files unchanged")
+        return 0
     loader_version = latest_stable_loader()
     print(f"Fabric Loader latest stable: {loader_version}")
     files, excluded = [], []
@@ -157,7 +198,7 @@ def main():
         "minecraft": GAME_VERSION,
         "loader": {"type": "fabric", "version": loader_version},
         "server": {"name": "森域长物", "address": "play.akihito.dpdns.org"},
-        "files": files, "configs": [],
+        "files": files, "configs": build_configs(),
     }
     Path(args.out).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     full = sum(f["size"] for f in files if f["presetFull"]); lite = sum(f["size"] for f in files if f["presetLite"])

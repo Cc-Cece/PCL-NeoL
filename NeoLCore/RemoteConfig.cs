@@ -105,7 +105,7 @@ namespace NeoLCore
     {
         /// <summary>远端最新启动器版本；内置默认与 ModBase.NeoLBuildVersion 同步（改版本时两处一起改）。</summary>
         [JsonProperty("latestVersion")]
-        public string LatestVersion { get; set; } = "1.3.2";
+        public string LatestVersion { get; set; } = "1.3.3";
 
         [JsonProperty("downloadUrl")]
         public string DownloadUrl { get; set; } = "http://47.122.127.164:8707/launcher/PCL-NeoL.exe";

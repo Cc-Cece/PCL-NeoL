@@ -1,0 +1,26 @@
+# LambDynamicLights configuration.
+# The dynamic lights mode
+mode = "fast"
+
+# The chunk rebuild scheduler mode (immediate, culling).
+chunk_rebuild_scheduler = "culling"
+
+[adaptive_ticking]
+	slow = 5
+	slower = 8
+	background_sleep = true
+
+# Light sources settings.
+[light_sources]
+	# Enable entities light source.
+	entities = true
+	# Enable first-person player light source (held items glow).
+	self = true
+	water_sensitive_check = true
+	creeper = "simple"
+	tnt = "off"
+	beam = true
+	firefly = true
+	guardian_laser = true
+	sonic_boom = true
+	glowing_effect = true

@@ -1,0 +1,16 @@
+renderDistance:12
+simulationDistance:12
+particles:1
+key_key.push_to_talk:key.keyboard.left.alt
+key_key.voice_chat:key.keyboard.v
+key_key.mute_microphone:key.keyboard.comma
+key_key.disable_voice_chat:key.keyboard.n
+key_key.hide_icons:key.keyboard.unknown
+key_key.ok_zoomer.zoom:key.keyboard.c
+key_key.saveToolbarActivator:key.keyboard.unknown
+key_gui.xaero_open_map:key.keyboard.m
+key_gui.xaero_new_waypoint:key.keyboard.b
+key_gui.xaero_waypoints_key:key.keyboard.u
+key_gui.xaero_enlarge_map:key.keyboard.z
+key_gui.xaero_minimap_settings:key.keyboard.y
+key_iris.keybind.toggleShaders:key.keyboard.k

@@ -605,7 +605,7 @@ Public Module ModNeoLOverlay
 
     Private LastModeRendered As VoiceTransmitMode? = Nothing
 
-    ''' <summary>胶囊模式小角标：按键说话显示说话键（如 F8），自由麦显示「自由」；切换时弹跳反馈。不显著加宽胶囊。</summary>
+    ''' <summary>胶囊模式小角标：按键说话显示说话键（如 Alt），自由麦显示「自由」；切换时弹跳反馈。不显著加宽胶囊。</summary>
     Private Function MakeModeBadge() As Border
         Dim IsPtt As Boolean = (ModNeoL.Voice.TransmitMode = VoiceTransmitMode.PushToTalk)
         Dim Badge As New Border With {

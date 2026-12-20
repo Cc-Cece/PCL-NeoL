@@ -20,6 +20,15 @@ scp manifest.json admin@47.122.127.164:/home/admin/neol-pack/manifest.json
 
 manifest 结构不要改（启动器 `NeoLCore.PackSync` 按现有字段解析）。
 
+## 远程下发配置（configs）
+
+预置文件在 `config-presets/`（路径与实例内相对路径一致），元数据在
+`publish_manifest.py` 的 `CONFIGS` 表：策略 `default` 首次写入不覆盖 /
+`force` 每次覆盖（服务器统一项）/ `merge` 只合并指定键保留其余、版本升级重推；
+`requiresId` 为依赖模组，未选中安装时跳过。内容内嵌进 manifest 随清单下发。
+只更新配置不拉模组：`python3 publish_manifest.py --configs-only --pack-version <新版本>`。
+本地已应用版本记在实例 `.neol-pack.json` 的 `configVersions`。
+
 ## 更新远端配置
 
 改本目录 `config.json` 后覆盖远端同名文件即可，启动器下次启动（或点检查更新）生效；
