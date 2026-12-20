@@ -251,21 +251,21 @@ Friend Module ModSecret
     End Sub
 
     ''' <summary>
-    ''' 把已校验的新 exe 替换到当前 exe 位置并重启：旧 exe 改名 .bak 保留，
+    ''' 把已校验的新 exe 替换到当前 exe 位置并重启：旧 exe 改名临时文件（新版启动后清理，不生成 .bak），
     ''' 新 exe 就位后启动新进程并退出旧进程；替换失败回滚恢复旧 exe。
     ''' </summary>
     Private Sub NeoLApplyUpdateAndRestart()
         Dim NewFile = NeoLPendingUpdateFile
         If String.IsNullOrEmpty(NewFile) OrElse Not File.Exists(NewFile) Then Return
         Dim OldFile = PathExe
-        Dim BakFile = OldFile & ".bak"
+        Dim BakFile = OldFile & ".neolold"
         Dim Renamed = False
         Try
             If File.Exists(BakFile) Then File.Delete(BakFile)
             File.Move(OldFile, BakFile) '运行中的 exe 可以改名
             Renamed = True
             File.Copy(NewFile, OldFile)
-            Logger.Info($"[NeoL更新] 已替换启动器（旧版保留为 {BakFile}），正在重启")
+            Logger.Info("[NeoL更新] 已替换启动器，正在重启（旧版临时文件由新版启动时清理）")
             Process.Start(OldFile)
         Catch ex As Exception
             '回滚：删掉可能不完整的新 exe，恢复旧 exe
@@ -297,7 +297,7 @@ Friend Module ModSecret
     End Sub
 
     ''' <summary>
-    ''' --update 参数入口：等旧进程退出后把 NewFileName 替换到 OldFileName（旧文件保留 .bak），
+    ''' --update 参数入口：等旧进程退出后把 NewFileName 替换到 OldFileName（不保留 .bak），
     ''' TriggerRestart 时启动新进程。替换失败回滚恢复旧文件。
     ''' </summary>
     Public Sub UpdateReplace(ProcessId As Integer, OldFileName As String, NewFileName As String, TriggerRestart As Boolean)
@@ -309,7 +309,7 @@ Friend Module ModSecret
             Catch
                 '旧进程已退出或不存在
             End Try
-            Dim BakFile = OldFileName & ".bak"
+            Dim BakFile = OldFileName & ".neolold"
             If File.Exists(BakFile) Then File.Delete(BakFile)
             If File.Exists(OldFileName) Then File.Move(OldFileName, BakFile)
             Try
@@ -317,6 +317,10 @@ Friend Module ModSecret
             Catch
                 If Not File.Exists(OldFileName) AndAlso File.Exists(BakFile) Then File.Move(BakFile, OldFileName)
                 Throw
+            End Try
+            Try
+                If File.Exists(BakFile) Then File.Delete(BakFile)
+            Catch
             End Try
             Logger.Info($"[NeoL更新] 已替换启动器文件：{OldFileName}")
             If TriggerRestart Then Process.Start(OldFileName)
@@ -352,6 +356,16 @@ Friend Module ModSecret
     ''' 远端标记强制更新且确有新版时弹窗，只给更新选项。断网时 RemoteConfig 内部读缓存 / 用默认值，不抛异常。
     ''' </summary>
     Private Sub NeoLLoadRemoteConfig()
+        '清理自更新留下的旧版临时文件与历史 .bak（不删用户其他文件）
+        Try
+            For Each Leftover In New String() {PathExe & ".neolold", PathExe & ".bak"}
+                Try
+                    If File.Exists(Leftover) Then File.Delete(Leftover)
+                Catch
+                End Try
+            Next
+        Catch
+        End Try
         RemoteConfig.LoadAsync(PathTemp).GetAwaiter().GetResult()
         NeoLFillServerConfig()
         Logger.Info($"[NeoL远端配置] 公告「{RemoteConfig.Current.Announcement.Title}」，服务器 {RemoteConfig.Current.Server.Address}:{RemoteConfig.Current.Server.Port}，启动器最新 {RemoteConfig.Current.Launcher.LatestVersion}（本地 {NeoLBuildVersion}）")

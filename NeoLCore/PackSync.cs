@@ -154,6 +154,14 @@ namespace NeoLCore
         /// <summary>已应用的远程配置版本：相对路径 -> 版本号（merge 增量推送依据）。</summary>
         [JsonProperty("configVersions")]
         public Dictionary<string, int> ConfigVersions { get; set; } = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>光影默认启用是否已按显卡分档写过一次（只写首次，不覆盖玩家选择）。</summary>
+        [JsonProperty("shaderDefaultApplied")]
+        public bool ShaderDefaultApplied { get; set; }
+
+        /// <summary>资源包默认启用是否已写入 options 一次（只写首次，不覆盖玩家自加包）。</summary>
+        [JsonProperty("resourcePacksDefaultApplied")]
+        public bool ResourcePacksDefaultApplied { get; set; }
     }
 
     public sealed class PackSyncProgressEventArgs : EventArgs
@@ -327,6 +335,14 @@ namespace NeoLCore
         /// selectedIds 为 null 时全部安装。
         /// </summary>
         public async Task<PackSyncResult> SyncAsync(string gameDir, ISet<string>? selectedIds, CancellationToken cancellationToken = default)
+            => await SyncAsync(gameDir, selectedIds, null, false, cancellationToken).ConfigureAwait(false);
+
+        /// <summary>
+        /// 同上，另带显卡名称列表与是否完整版预设：首次同步时按显卡分档默认启用光影
+        /// （检测不到显卡不启用）、把选中的资源包写入 options 启用列表，均只写一次。
+        /// </summary>
+        public async Task<PackSyncResult> SyncAsync(string gameDir, ISet<string>? selectedIds,
+            IReadOnlyList<string>? gpuNames, bool isFullPreset, CancellationToken cancellationToken = default)
         {
             var result = new PackSyncResult();
             try
@@ -544,13 +560,31 @@ namespace NeoLCore
                     }
                 }
 
+                // 首次默认：资源包启用列表 + 光影按显卡分档启用（只写一次，不覆盖玩家选择）
+                var shaderApplied = localState.ShaderDefaultApplied;
+                var rpApplied = localState.ResourcePacksDefaultApplied;
+                if (result.FailedFiles.Count == 0)
+                {
+                    try
+                    {
+                        ApplyFirstInstallDefaults(fullGameDir, manifest, selectedIds, gpuNames, isFullPreset,
+                            ref shaderApplied, ref rpApplied);
+                    }
+                    catch
+                    {
+                        // 默认启用失败不影响同步本身，下次同步再试
+                    }
+                }
+
                 // 持久化本地状态
                 var updatedState = new PackLocalState
                 {
                     PackVersion = result.FailedFiles.Count == 0 ? manifest.PackVersion : localState.PackVersion,
                     UpdatedAt = result.FailedFiles.Count == 0 ? manifest.UpdatedAt : localState.UpdatedAt,
                     ManagedFiles = newManaged,
-                    ConfigVersions = newConfigVersions
+                    ConfigVersions = newConfigVersions,
+                    ShaderDefaultApplied = shaderApplied,
+                    ResourcePacksDefaultApplied = rpApplied
                 };
                 SaveLocalState(fullGameDir, updatedState);
 
@@ -582,6 +616,144 @@ namespace NeoLCore
                 ReportStatus(result.Message);
                 return result;
             }
+        }
+
+
+        /// <summary>
+        /// 显卡分档：none 检测不到/不认识（不启用光影）/ low 核显 / mid 中配独显 / high 高配独显。
+        /// 多显卡取最高档（笔记本独显+核显按独显算）。
+        /// </summary>
+        internal static string ClassifyGpuTier(IReadOnlyList<string>? gpuNames)
+        {
+            var best = "none";
+            if (gpuNames == null) return best;
+            foreach (var raw in gpuNames)
+            {
+                var name = (raw ?? string.Empty).ToLowerInvariant();
+                if (name.Length == 0) continue;
+                string tier;
+                if (ContainsAny(name, "rtx 40", "rtx 50", "rtx40", "rtx50", "rx 7", "rx 9", "rx7", "rx9",
+                        "rtx 3090", "rtx 3080", "rx 6800", "rx 6900"))
+                    tier = "high";
+                else if (ContainsAny(name, "rtx", "gtx 16", "gtx 10", "gtx 9", "rx 5", "rx 6", "rx5", "rx6",
+                        "arc a", "quadro", "nvidia", "geforce"))
+                    tier = "mid";
+                else if (ContainsAny(name, "uhd", "iris", "intel", "vega", "radeon graphics", "radeon(tm) graphics",
+                        "amd radeon", "apple m"))
+                    tier = "low";
+                else
+                    continue; //不认识的显卡名不算检测到
+                if (TierRank(tier) > TierRank(best)) best = tier;
+            }
+            return best;
+        }
+
+        private static int TierRank(string tier) => tier switch { "high" => 3, "mid" => 2, "low" => 1, _ => 0 };
+
+        private static bool ContainsAny(string text, params string[] needles)
+            => needles.Any(n => text.Contains(n));
+
+        /// <summary>分档默认光影包 id：低配 Reimagined，中/高配 BSL；none 不启用。</summary>
+        internal static string? DefaultShaderIdForTier(string tier) => tier switch
+        {
+            "low" => "complementary-reimagined",
+            "mid" => "bsl",
+            "high" => "bsl",
+            _ => null
+        };
+
+        /// <summary>
+        /// 首次默认启用：资源包写入 options.txt 的 resourcePacks 列表（保留玩家已有包）；
+        /// 完整版且检测到显卡时按档写 iris.properties 启用光影（已有 shaderPack 选择则不覆盖）。
+        /// 只在对应标志未置位时执行，成功后置位，之后永不覆盖玩家选择。
+        /// </summary>
+        internal static void ApplyFirstInstallDefaults(string gameDir, PackManifest manifest,
+            ISet<string>? selectedIds, IReadOnlyList<string>? gpuNames, bool isFullPreset,
+            ref bool shaderApplied, ref bool rpApplied)
+        {
+            bool IsPicked(PackFileEntry f) => selectedIds == null || string.IsNullOrWhiteSpace(f.Id) ||
+                                              selectedIds.Contains(f.Id);
+
+            if (!rpApplied)
+            {
+                var packs = manifest.Files.Where(f => f != null &&
+                    string.Equals(f.Category, "resourcepack", StringComparison.OrdinalIgnoreCase) && IsPicked(f)).ToList();
+                if (packs.Count > 0)
+                {
+                    var optionsPath = Path.Combine(gameDir, "options.txt");
+                    if (File.Exists(optionsPath))
+                    {
+                        var names = packs.Select(f => "file/" + Path.GetFileName(f.Path)).ToList();
+                        var text = File.ReadAllText(optionsPath, Encoding.UTF8);
+                        var updated = MergeResourcePacksOption(text, names);
+                        if (!string.Equals(updated, text, StringComparison.Ordinal))
+                            WriteTextAtomic(optionsPath, updated);
+                        rpApplied = true;
+                    }
+                }
+            }
+
+            if (!shaderApplied && isFullPreset)
+            {
+                var tier = ClassifyGpuTier(gpuNames);
+                var shaderId = DefaultShaderIdForTier(tier);
+                if (shaderId != null)
+                {
+                    var irisPicked = manifest.Files.Any(f => f != null &&
+                        string.Equals(f.Id, "iris", StringComparison.OrdinalIgnoreCase) && IsPicked(f));
+                    var shader = manifest.Files.FirstOrDefault(f => f != null &&
+                        string.Equals(f.Id, shaderId, StringComparison.OrdinalIgnoreCase) && IsPicked(f));
+                    if (irisPicked && shader != null)
+                    {
+                        var irisPath = Path.Combine(gameDir, "config", "iris.properties");
+                        var existing = File.Exists(irisPath) ? File.ReadAllText(irisPath, Encoding.UTF8) : string.Empty;
+                        //玩家已选过光影包则不覆盖，只记已处理
+                        if (!HasShaderPackChoice(existing))
+                        {
+                            var patch = "enableShaders=true\nshaderPack=" + Path.GetFileName(shader.Path) + "\n";
+                            WriteTextAtomic(irisPath, MergeConfigContent(existing, patch));
+                        }
+                        shaderApplied = true;
+                    }
+                }
+            }
+        }
+
+        private static bool HasShaderPackChoice(string irisProperties)
+        {
+            foreach (var line in NormalizeLineEndings(irisProperties ?? string.Empty).Split('\n'))
+            {
+                var trimmed = line.Trim();
+                if (trimmed.StartsWith("shaderPack=", StringComparison.OrdinalIgnoreCase))
+                    return trimmed.Substring("shaderPack=".Length).Trim().Length > 0;
+            }
+            return false;
+        }
+
+        /// <summary>把资源包名并入 options.txt 的 resourcePacks JSON 数组，保留已有条目与顺序。</summary>
+        internal static string MergeResourcePacksOption(string optionsText, IReadOnlyList<string> packNames)
+        {
+            var lines = NormalizeLineEndings(optionsText ?? string.Empty).Split('\n').ToList();
+            for (int i = 0; i < lines.Count; i++)
+            {
+                if (!lines[i].StartsWith("resourcePacks:", StringComparison.Ordinal)) continue;
+                var json = lines[i].Substring("resourcePacks:".Length).Trim();
+                var list = new List<string>();
+                try
+                {
+                    var arr = JArray.Parse(string.IsNullOrWhiteSpace(json) ? "[]" : json);
+                    list = arr.Select(t => t.ToString()).ToList();
+                }
+                catch
+                {
+                    return optionsText; //解析不了不动玩家文件
+                }
+                foreach (var name in packNames)
+                    if (!list.Contains(name)) list.Add(name);
+                lines[i] = "resourcePacks:" + JsonConvert.SerializeObject(list);
+                return string.Join("\n", lines);
+            }
+            return optionsText;
         }
 
         private async Task<string?> DownloadAndVerifyAsync(string url, string targetPath, string expectedSha256, CancellationToken cancellationToken)

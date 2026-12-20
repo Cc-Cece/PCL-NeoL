@@ -168,6 +168,24 @@ Public Module ModNeoLInstall
 
 #Region "一键同步安装"
 
+    '显卡名称列表（WMI 晚绑定，失败返回空表；检测不到则不默认启用光影）。
+    Private Function GetGpuNames() As List(Of String)
+        Dim Names As New List(Of String)
+        Try
+            Dim Service = GetObject("winmgmts:\\.\root\cimv2")
+            For Each Item In Service.ExecQuery("SELECT Name FROM Win32_VideoController")
+                Dim Name As String = CStr(Item.Name)
+                If Not String.IsNullOrWhiteSpace(Name) Then Names.Add(Name.Trim())
+            Next
+            Logger.Info($"检测到显卡：{String.Join("、", Names)}")
+        Catch ex As Exception
+            Logger.Warn(ex, "检测显卡失败，光影不默认启用")
+        End Try
+        Return Names
+    End Function
+
+
+
     Private Sub ReportProgress(Progress As Action(Of String, Double), Text As String, Ratio As Double)
         If Progress Is Nothing Then Return
         Try
@@ -290,7 +308,9 @@ Public Module ModNeoLInstall
                 Sub(Sender, E) ReportProgress(Progress, E.Message, 0.55 + 0.35 * Math.Max(0, Math.Min(1, E.Progress)))
             AddHandler Syncer.StatusChanged,
                 Sub(Sender, Message) ReportProgress(Progress, Message, -1)
-            Dim Result As PackSyncResult = Await Syncer.SyncAsync(GameDir, ModNeoLPack.GetSelectedIds(Manifest))
+            ModNeoLPack.MigrateCustomForNewContent(Manifest)
+            Dim Result As PackSyncResult = Await Syncer.SyncAsync(GameDir, ModNeoLPack.GetSelectedIds(Manifest),
+                GetGpuNames(), ModNeoLPack.EffectivePreset() = ModNeoLPack.PresetFull)
             If Not Result.Success Then
                 ReportProgress(Progress, Result.Message, -1)
                 Return False

@@ -1,7 +1,7 @@
 {
-  "packVersion": "2.1.2",
-  "updatedAt": "2026-12-20T16:18:44+08:00",
-  "changelog": "整合包 2.1.2：修复全新安装 options 预置被游戏重置（完整模板打底，简体中文/视距12/左Alt说话生效）；远程下发配置第一批——SVC 按键说话左 Alt、Xaero 小地图、MiniHUD 坐标光照、视距 12 与光影默认关、玉简洁显示、动态光源手持发光、按键统一表；首次写入不覆盖玩家改动，合并项版本升级才重推。",
+  "packVersion": "2.2.0",
+  "updatedAt": "2026-12-20T17:30:08+08:00",
+  "changelog": "整合包 2.2.0：分类重构（一级模组/光影包/资源包/配置预置，二级功能分类，三级逐个勾选）；新增 5 个光影包（完整版首次同步按显卡分档默认启用，检测不到显卡不启用）与 6 个资源包（默认启用）；远程配置第二批 12 份。轻量版只装核心模组。",
   "minecraft": "26.3",
   "loader": {
     "type": "fabric",
@@ -1151,6 +1151,226 @@
         "versionId": "U1mfuj15",
         "filename": "Flashback-0.50.0-for-MC26.3.jar"
       }
+    },
+    {
+      "id": "complementary-reimagined",
+      "name": "Complementary Reimagined",
+      "group": "shader-low",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "原版风，核显可跑，低配默认",
+      "path": "shaderpacks/ComplementaryReimagined_r5.10.1.zip",
+      "url": "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip",
+      "sha256": "f40440916515ce17ce51f86a974b3fcbf40b29a776138ab2d31d3a2a6cc5a928",
+      "sha512": "0dd864b05e7682b7321111ffce667b7599bf61f8e99a53790a5fd6911cd16809e4b8f381b5d6b316e930e14eafafe1eb8b6e69a99c51459f931078edb224321e",
+      "size": 567666,
+      "category": "shader",
+      "modrinth": {
+        "project": "complementary-reimagined",
+        "version": "r5.10.1",
+        "versionId": "fokAwHpM",
+        "filename": "ComplementaryReimagined_r5.10.1.zip"
+      }
+    },
+    {
+      "id": "bsl",
+      "name": "BSL",
+      "group": "shader-mid",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "经典写实，中/高配默认",
+      "path": "shaderpacks/BSL_v10.1.9.zip",
+      "url": "https://cdn.modrinth.com/data/Q1vvjJYV/versions/UOovZBcu/BSL_v10.1.9.zip",
+      "sha256": "0bea021966f5762306285c41234e1edb6e096ec0423a4ec5b99307df77a31d16",
+      "sha512": "859cce5cb6f4601bdf3e26b94411d3434e080c3af71086910eea558f00b1e5f8fd318efe8294caf408a54e1e6e0e7a04e738948bdeefb493de48e23ce88dd250",
+      "size": 1137645,
+      "category": "shader",
+      "modrinth": {
+        "project": "bsl-shaders",
+        "version": "10.1.9",
+        "versionId": "UOovZBcu",
+        "filename": "BSL_v10.1.9.zip"
+      }
+    },
+    {
+      "id": "bliss",
+      "name": "Bliss",
+      "group": "shader-mid",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "氛围感",
+      "path": "shaderpacks/Bliss_v2.1.2_(Chocapic13_Shaders_edit).zip",
+      "url": "https://cdn.modrinth.com/data/ZvMtQlho/versions/kC2Y8q1P/Bliss_v2.1.2_%28Chocapic13_Shaders_edit%29.zip",
+      "sha256": "f41db92acc585fe9ffe0cc124d6ecaea27cef9ded91129ebc2a8e60226947b2c",
+      "sha512": "dafc60be4980ec40f40edc0f2625cb0976f3c9ce5ed86383146a120480826bb1de70ef5e38b7f1437294ed4d38c6ef3c82ebef0ae4e00b8cee165788c9c18280",
+      "size": 1791406,
+      "category": "shader",
+      "modrinth": {
+        "project": "bliss-shader",
+        "version": "2.1.2",
+        "versionId": "kC2Y8q1P",
+        "filename": "Bliss_v2.1.2_(Chocapic13_Shaders_edit).zip"
+      }
+    },
+    {
+      "id": "solas",
+      "name": "Solas",
+      "group": "shader-mid",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "奇幻风",
+      "path": "shaderpacks/Solas Shader V3.9.zip",
+      "url": "https://cdn.modrinth.com/data/EpQFjzrQ/versions/IsqhVpb8/Solas%20Shader%20V3.9.zip",
+      "sha256": "e207c3c7e2ca572457e03b998dbfa383fb1251324ad78ea7b7faee90b533d748",
+      "sha512": "754f88b030fc26a6284bc7fdede886af494b227a67e716ce89c8ec5a185f8ad33d0aeac573245c5e39621ac5b24b4778d50ce566647135c2f1b2f63643901c69",
+      "size": 1243081,
+      "category": "shader",
+      "modrinth": {
+        "project": "solas-shader",
+        "version": "3.9",
+        "versionId": "IsqhVpb8",
+        "filename": "Solas Shader V3.9.zip"
+      }
+    },
+    {
+      "id": "photon",
+      "name": "Photon",
+      "group": "shader-high",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "高配画面上限",
+      "path": "shaderpacks/photon_v1.4.zip",
+      "url": "https://cdn.modrinth.com/data/lLqFfGNs/versions/BnGklH5y/photon_v1.4.zip",
+      "sha256": "da0929b38f5fd99befaaa8cd141cbf60e1fad05b92d916d0eeeee7c79f86c0fd",
+      "sha512": "2dec87084dccf91a72a06235ecbfb3627f066699b5f70583f06077cba61433aedbfa6af28eb68bf1cdc726149cc3d9a587517cfab59e6a24e9d6a40b6874d655",
+      "size": 3857333,
+      "category": "shader",
+      "modrinth": {
+        "project": "photon-shader",
+        "version": "v1.4",
+        "versionId": "BnGklH5y",
+        "filename": "photon_v1.4.zip"
+      }
+    },
+    {
+      "id": "fresh-animations",
+      "name": "Fresh Animations 生物动画",
+      "group": "rp-anim",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "生物动作更生动",
+      "path": "resourcepacks/FreshAnimations_v1.11.2_26.1+.zip",
+      "url": "https://cdn.modrinth.com/data/50dA9Sha/versions/xfE3qfr5/FreshAnimations_v1.11.2_26.1%2B.zip",
+      "sha256": "8df24af99d185e49612b16f8f7a5bfc637997728a8e9746d3349b1a44f901e05",
+      "sha512": "c0a529479b9e43465d8b5c5f939711fded92d92fd26053b75fcbe0560046e23655f2d429d108b286cbfceb0470960b5a519ac2311ab108899b7529b76a9e9e30",
+      "size": 778725,
+      "category": "resourcepack",
+      "modrinth": {
+        "project": "fresh-animations",
+        "version": "1.11.2",
+        "versionId": "xfE3qfr5",
+        "filename": "FreshAnimations_v1.11.2_26.1+.zip"
+      }
+    },
+    {
+      "id": "fresh-animations-extensions",
+      "name": "Fresh Animations 扩展",
+      "group": "rp-anim",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "更多生物动画",
+      "path": "resourcepacks/FA+All_Extensions-v1.10.3.zip",
+      "url": "https://cdn.modrinth.com/data/YAVTU8mK/versions/vrCmJytA/FA%2BAll_Extensions-v1.10.3.zip",
+      "sha256": "4e55d91383dfefac6913496fb7cdb3a218b7f44b6ebe35266d422a4af2d5eadf",
+      "sha512": "7bbec9143612ef2ab28053e90d264511198e4a6cbdde543a076e3f7425ff026bed9d0349ea7e5fd8c0d77c40f0e8ea89b80bc566a48c0f64cfaff575d53cf7ad",
+      "size": 554384,
+      "category": "resourcepack",
+      "modrinth": {
+        "project": "fresh-animations-extensions",
+        "version": "1.10.3",
+        "versionId": "vrCmJytA",
+        "filename": "FA+All_Extensions-v1.10.3.zip"
+      }
+    },
+    {
+      "id": "fresh-animations-classic-horses",
+      "name": "经典马匹动画",
+      "group": "rp-anim",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "马匹动画扩展",
+      "path": "resourcepacks/FA+Classic_Horses-v1.6.2.zip",
+      "url": "https://cdn.modrinth.com/data/rrRWRbvm/versions/jdtqjEuQ/FA%2BClassic_Horses-v1.6.2.zip",
+      "sha256": "21a0aa75c37361bdc5ca3037331a2648727afe877e7603be35e7542de8e06d6c",
+      "sha512": "7bb650efc1e45e20c230bce65b650e5079c7fc2683ed2e2a40926a4adfd0fac56cda7e27771ae5baf65023274143c1cbf55342b4af41f7b0595b200ec4cf28ac",
+      "size": 199595,
+      "category": "resourcepack",
+      "modrinth": {
+        "project": "fresh-animations-classic-horses",
+        "version": "1.6.2",
+        "versionId": "jdtqjEuQ",
+        "filename": "FA+Classic_Horses-v1.6.2.zip"
+      }
+    },
+    {
+      "id": "stay-true",
+      "name": "Stay True 材质",
+      "group": "rp-tex",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "原版风细节材质（Stay True 本体无 Modrinth 直链，用含 Stay True 的 3D 矿石合集替代）",
+      "path": "resourcepacks/Stay True x §7Better§bOres§93D§0.zip",
+      "url": "https://cdn.modrinth.com/data/6Yj8BvGb/versions/5GEOLuUj/Stay%20True%20x%20%C2%A77Better%C2%A7bOres%C2%A793D%C2%A70.zip",
+      "sha256": "88699492fcc32d366f7bdebb9f1cceb3799550e90cf3130e27ddbaf833afd299",
+      "sha512": "f09ec5824b962ae91540322cf24afa02cd6b2864df9a8a32549604cb9b332cf714a566a522dff234798537c95a8a71480e9f19a581cdc0c53c444971124babca",
+      "size": 544122,
+      "category": "resourcepack",
+      "modrinth": {
+        "project": "stay-true-x-better-ores-3d",
+        "version": "4",
+        "versionId": "5GEOLuUj",
+        "filename": "Stay True x §7Better§bOres§93D§0.zip"
+      }
+    },
+    {
+      "id": "animated-ore",
+      "name": "Animated Ore 发光矿石",
+      "group": "rp-tex",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "矿石发光易辨认",
+      "path": "resourcepacks/Animated-Ore-0.6.11+mc1.20-26.4.zip",
+      "url": "https://cdn.modrinth.com/data/nVJgBqVj/versions/KecKqg2o/Animated-Ore-0.6.11%2Bmc1.20-26.4.zip",
+      "sha256": "ae78e273cd7441d4f6348c49aef6c859255d3cdceb8d61519fc2d8a2da09baad",
+      "sha512": "d9b007be2368e1384366017a9cc15c20b34dd2168445862c99be843fdf9bccab457f6a8372788a1a72caf2b92faad664ea62eb7633bf2dfb192f2bc0b4206a7f",
+      "size": 1802704,
+      "category": "resourcepack",
+      "modrinth": {
+        "project": "animated-ore",
+        "version": "0.6.11",
+        "versionId": "KecKqg2o",
+        "filename": "Animated-Ore-0.6.11+mc1.20-26.4.zip"
+      }
+    },
+    {
+      "id": "xaero-map-frame",
+      "name": "Xaero 小地图边框",
+      "group": "rp-ui",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "小地图边框美化",
+      "path": "resourcepacks/§eXaero's-Map-Frame-Hard.zip",
+      "url": "https://cdn.modrinth.com/data/KXiQUWqJ/versions/Jdb1VJBa/%C2%A7eXaero%27s-Map-Frame-Hard.zip",
+      "sha256": "247392c5f31d0fc3cb32307bd1f4d0d30cf5d67a6fa16c7b66c7cfe3224b2b7d",
+      "sha512": "6515d82545e6cd80308130ff3267f15a790c233c27873185258795fe142c41dfecafa423afa9c5fe147c93ace358fd0e8ae664c41be2c3747516046b8cc45bea",
+      "size": 24085,
+      "category": "resourcepack",
+      "modrinth": {
+        "project": "xaeros-map-frame",
+        "version": "1.0",
+        "versionId": "Jdb1VJBa",
+        "filename": "§eXaero's-Map-Frame-Hard.zip"
+      }
     }
   ],
   "configs": [
@@ -1234,6 +1454,102 @@
       "requiresId": "lambdynamiclights",
       "content": "# LambDynamicLights configuration.\n# The dynamic lights mode\nmode = \"fast\"\n\n# The chunk rebuild scheduler mode (immediate, culling).\nchunk_rebuild_scheduler = \"culling\"\n\n[adaptive_ticking]\n\tslow = 5\n\tslower = 8\n\tbackground_sleep = true\n\n# Light sources settings.\n[light_sources]\n\t# Enable entities light source.\n\tentities = true\n\t# Enable first-person player light source (held items glow).\n\tself = true\n\twater_sensitive_check = true\n\tcreeper = \"simple\"\n\ttnt = \"off\"\n\tbeam = true\n\tfirefly = true\n\tguardian_laser = true\n\tsonic_boom = true\n\tglowing_effect = true\n",
       "sha256": "f4637d0d19df11d63fbab6584e64ca0af8174b4c3198cbf7b82437b2ec6a25de"
+    },
+    {
+      "path": "config/appleskin.json5",
+      "policy": "default",
+      "version": 1,
+      "requiresId": "appleskin",
+      "content": "{\n\t\"showFoodValuesInTooltip\": true,\n\t\"showFoodValuesInTooltipAlways\": true,\n\t\"showSaturationHudOverlay\": true,\n\t\"showFoodValuesHudOverlay\": true,\n\t\"showFoodValuesHudOverlayWhenOffhand\": true,\n\t\"showFoodExhaustionHudUnderlay\": true,\n\t\"showFoodHealthHudOverlay\": true,\n\t\"showVanillaAnimationsOverlay\": true\n}\n",
+      "sha256": "176ed030c11a6abb8a117f0f360a6afa3496cc23465f5a52dff743e251d49cf9"
+    },
+    {
+      "path": "config/entityculling.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "entityculling",
+      "content": "{\n  \"safeMode\": true,\n  \"renderNametagsThroughWalls\": true,\n  \"tracingDistance\": 128,\n  \"tickCulling\": true,\n  \"blockEntityFrustumCulling\": true\n}\n",
+      "sha256": "5a115902dfb1ce0e6c4f7c36da14600461aa6c3e866139ca12c0d8bafe69cb4d"
+    },
+    {
+      "path": "config/sodium-extra-options.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "sodium-extra",
+      "content": "{\n  \"particle_settings\": {\n    \"rain_splash\": false\n  },\n  \"extra_settings\": {\n    \"show_fps\": false,\n    \"show_coords\": false,\n    \"instant_sneak\": false,\n    \"steady_debug_hud\": true\n  }\n}\n",
+      "sha256": "f83939c03636ab47869763ee085b655cf22f167616c244c8efddb1e481b9ebf1"
+    },
+    {
+      "path": "config/jei/client/default/jei-client.ini",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "jei",
+      "content": "[search]\n\tsearchCompletionEnabled = true\n\tcenterSearch = CENTERED\n",
+      "sha256": "8cfc4efb5dccc1800a46b4974620d4829e0a44763a832cab5bd5700d9eb38082"
+    },
+    {
+      "path": "config/tweakeroo.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "tweakeroo",
+      "content": "{\n  \"Generic\": {\n    \"handRestockPre\": true,\n    \"fastPlacementRememberOrientation\": true,\n    \"mapPreviewRequireShift\": true,\n    \"shulkerDisplayRequireShift\": true\n  }\n}\n",
+      "sha256": "7756636715387c5334724802fdb3ed3bd8923c3d77ef845ef2d051f4025448d3"
+    },
+    {
+      "path": "config/continuity.json",
+      "policy": "default",
+      "version": 1,
+      "requiresId": "continuity",
+      "content": "{\n  \"connected_textures\": true,\n  \"emissive_textures\": true\n}\n",
+      "sha256": "0786261235ccbfbd700f91c9b3e77540e5944ae1ebfa24b7208504b20211359a"
+    },
+    {
+      "path": "config/gammautils.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "gamma-utils",
+      "content": "{\n  \"gamma\": {\n    \"value\": 1.0,\n    \"defaultGamma\": 100,\n    \"toggledGamma\": 1500,\n    \"resetOnClose\": false\n  }\n}\n",
+      "sha256": "b28838787bbc2d7cde5465da73abdfb21bf3848b5679cb00fe4c8d2ca29ff3db"
+    },
+    {
+      "path": "config/chat_heads.json5",
+      "policy": "default",
+      "version": 1,
+      "requiresId": "chat-heads",
+      "content": "{\n\t\"renderPosition\": \"BEFORE_NAME\",\n\t\"offsetNonPlayerText\": true,\n\t\"senderDetection\": \"UUID_AND_HEURISTIC\",\n\t\"smartHeuristics\": true,\n\t\"handleSystemMessages\": true,\n\t\"drawShadow\": true,\n\t\"rightPadding\": 1\n}\n",
+      "sha256": "eaa7aa2a4ad77b83138397f03af1a0d4795b2b451245a43b7e2c40ed6451cfd7"
+    },
+    {
+      "path": "config/chatanimation.json",
+      "policy": "default",
+      "version": 1,
+      "requiresId": "chatanimation",
+      "content": "{\n  \"enableMessageAnimation\": true,\n  \"fadeTimeMessage\": 150,\n  \"enableOpacity\": true,\n  \"removeMessageIndicator\": true,\n  \"enableTextFieldAnimation\": true,\n  \"fadeTimeTextField\": 170\n}\n",
+      "sha256": "4ff6e646297b3326243fa0ac944364ada655d0ccc798e8ed830000684d584bff"
+    },
+    {
+      "path": "config/detailarmorbar.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "detail-armor-bar",
+      "content": "{\n  \"toggleEnchants\": true,\n  \"toggleArmorTypes\": true,\n  \"toggleDurability\": true,\n  \"toggleMending\": true,\n  \"toggleEmptyBar\": true,\n  \"toggleHideBarWithoutArmor\": true,\n  \"toggleArmorTrims\": true\n}\n",
+      "sha256": "a2e1f6ce88fa08bb19efce6d9308f4b6516aac8a2c5df97bce4023685488cea7"
+    },
+    {
+      "path": "config/fallingleaves2.json",
+      "policy": "merge",
+      "version": 1,
+      "requiresId": "fallingleaves",
+      "content": "{\n  \"enabled\": true,\n  \"leafSize\": 5,\n  \"leafSpawnRate\": 20,\n  \"snowflakeSpawnRate\": 30,\n  \"windEnabled\": true\n}\n",
+      "sha256": "889ce84f653545eff685be501d578af5c86548c6ab96db3c7db5e92593fd6df0"
+    },
+    {
+      "path": "config/presencefootsteps/userconfig.json5",
+      "policy": "default",
+      "version": 1,
+      "requiresId": "presence-footsteps",
+      "content": "{\n  \"volume\": {\n    \"volume\": 70,\n    \"foliageSoundsVolume\": 60,\n    \"clientPlayerVolume\": 100,\n    \"passiveEntitiesVolume\": 80,\n    \"wetSoundsVolume\": 50,\n    \"hostileEntitiesVolume\": 100,\n    \"otherPlayerVolume\": 100\n  },\n  \"sound\": {\n    \"footwear\": true,\n    \"global\": true,\n    \"multiplayer\": true\n  }\n}\n",
+      "sha256": "c1ab7e6f6428c5e31103ffc00c98fe1e0a898e7d01428c8c17e15fa3f93a6ca1"
     }
   ]
 }

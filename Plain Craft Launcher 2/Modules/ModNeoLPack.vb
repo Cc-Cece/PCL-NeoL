@@ -5,12 +5,45 @@ Imports NeoLCore
 ''' 预设：full 完整版 / lite 轻量版；未手动选时按内存≥16GB 且核心≥6 自动推荐完整版。
 ''' 改任一可选开关即进入自定义（NeoLPackCustom 存选中的可选模组 id，逗号分隔；
 ''' 空串=未自定义；仅一个 "-" 表示自定义且全不选）。恢复预设=清空自定义。
-''' core 组定死不可关。选型基于 Aer晨QwQ AC26.3 基础整合包。
+''' core 组定死不可关。一级分区：模组/光影包/资源包/配置预置（配置自动跟随模组）；二级见 Sections。
 ''' </summary>
 Public Module ModNeoLPack
 
     Public Const PresetFull As String = "full"
     Public Const PresetLite As String = "lite"
+
+    '一级分区 -> 二级分类（有序），下载卡自定义区按此渲染。
+    Public ReadOnly Sections As (Name As String, Groups As String())() = {
+        ("模组", New String() {"scenery", "building", "decor", "extra"}),
+        ("光影包", New String() {"shader-low", "shader-mid", "shader-high"}),
+        ("资源包", New String() {"rp-anim", "rp-tex", "rp-ui"})
+    }
+
+    Public ReadOnly AllOptionalGroups As String() = {
+        "scenery", "building", "decor", "extra",
+        "shader-low", "shader-mid", "shader-high", "rp-anim", "rp-tex", "rp-ui"}
+
+    '存量自定义用户一次性迁移：光影/资源包后加，旧自定义集合无这些 id，
+    '按当前预设默认值并入一次，避免自定义用户默认全不装新内容。
+    Public Sub MigrateCustomForNewContent(Manifest As PackManifest)
+        Try
+            If Manifest?.Files Is Nothing Then Return
+            If Settings.Get(Of Boolean)("NeoLPackContentV2") Then Return
+            Settings.Set("NeoLPackContentV2", True)
+            If Not IsCustom() OrElse Settings.Get(Of String)("NeoLPackCustom") = "" Then Return
+            Dim Ids As HashSet(Of String) = CustomIds()
+            For Each Entry In Manifest.Files
+                If Entry IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Entry.Id) AndAlso
+                   (Entry.Group.StartsWith("shader-") OrElse Entry.Group.StartsWith("rp-")) AndAlso
+                   If(EffectivePreset() = PresetFull, Entry.PresetFull, Entry.PresetLite) Then
+                    Ids.Add(Entry.Id)
+                End If
+            Next
+            Settings.Set("NeoLPackCustom", If(Ids.Count = 0, "-", String.Join(",", Ids.OrderBy(Function(I) I))))
+        Catch ex As Exception
+            Logger.Warn(ex, "整合包自定义选择迁移失败")
+        End Try
+    End Sub
 
     ''' <summary>按本机配置自动推荐的预设。</summary>
     Public Function AutoPreset() As String
@@ -76,7 +109,7 @@ Public Module ModNeoLPack
     Public Function CustomChangedGroupCount(Manifest As PackManifest) As Integer
         If Manifest?.Files Is Nothing OrElse Not IsCustom() Then Return 0
         Dim Count As Integer = 0
-        For Each Group In New String() {"scenery", "building", "decor", "extra"}
+        For Each Group In AllOptionalGroups
             Dim Changed As Boolean = Manifest.Files.Any(
                 Function(F) F IsNot Nothing AndAlso
                             String.Equals(F.Group, Group, StringComparison.OrdinalIgnoreCase) AndAlso
@@ -149,6 +182,12 @@ Public Module ModNeoLPack
             Case "building" : Return "建筑生电"
             Case "decor" : Return "装饰"
             Case "extra" : Return "额外增强"
+            Case "shader-low" : Return "低配光影"
+            Case "shader-mid" : Return "中配光影"
+            Case "shader-high" : Return "高配光影"
+            Case "rp-anim" : Return "生物动画"
+            Case "rp-tex" : Return "材质优化"
+            Case "rp-ui" : Return "界面边框"
             Case Else : Return "核心"
         End Select
     End Function

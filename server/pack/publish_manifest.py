@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate 森域长物整合包 manifest.json (v2: 两预设+可选分类) from Modrinth API.
 
-选型基于 Aer晨QwQ AC26.3 基础整合包。每个模组标 id/name/group/presetFull/
+一级分区模组/光影包/资源包/配置预置。每个条目标 id/name/group/presetFull/
 presetLite/note：core 定死，scenery/building/decor 完整版默认开、轻量版关，
 extra 默认全关逐个勾。逐个核实 26.3 Fabric 正式版；无正式版跳过并报告，
 仅 simple-voice-chat（与服务器 2.6.28 对应）与 mezzconfig（JEI 必需前置）
@@ -97,6 +97,39 @@ CONFIGS = [
     ("config/sodium-options.json", "merge", 1, "sodium"),
     ("config/jade/jade.json", "default", 1, "jade"),
     ("config/lambdynlights.toml", "default", 1, "lambdynamiclights"),
+    # 第二批（已装未预置；merge 只改指定键，default 首次写入）
+    ("config/appleskin.json5", "default", 1, "appleskin"),
+    ("config/entityculling.json", "merge", 1, "entityculling"),
+    ("config/sodium-extra-options.json", "merge", 1, "sodium-extra"),
+    ("config/jei/client/default/jei-client.ini", "merge", 1, "jei"),
+    ("config/tweakeroo.json", "merge", 1, "tweakeroo"),
+    ("config/continuity.json", "default", 1, "continuity"),
+    ("config/gammautils.json", "merge", 1, "gamma-utils"),
+    ("config/chat_heads.json5", "default", 1, "chat-heads"),
+    ("config/chatanimation.json", "default", 1, "chatanimation"),
+    ("config/detailarmorbar.json", "merge", 1, "detail-armor-bar"),
+    ("config/fallingleaves2.json", "merge", 1, "fallingleaves"),
+    ("config/presencefootsteps/userconfig.json5", "default", 1, "presence-footsteps"),
+]
+
+# 光影包（完整版装、轻量版不装；默认启用按显卡分档由启动器首次同步写入）
+# (id, slug, 中文名, group, note)
+SHADERS = [
+    ("complementary-reimagined","complementary-reimagined","Complementary Reimagined","shader-low","原版风，核显可跑，低配默认"),
+    ("bsl","bsl-shaders","BSL","shader-mid","经典写实，中/高配默认"),
+    ("bliss","bliss-shader","Bliss","shader-mid","氛围感"),
+    ("solas","solas-shader","Solas","shader-mid","奇幻风"),
+    ("photon","photon-shader","Photon","shader-high","高配画面上限"),
+]
+
+# 资源包（完整版装并默认启用、轻量版不装）
+RESOURCEPACKS = [
+    ("fresh-animations","fresh-animations","Fresh Animations 生物动画","rp-anim","生物动作更生动"),
+    ("fresh-animations-extensions","fresh-animations-extensions","Fresh Animations 扩展","rp-anim","更多生物动画"),
+    ("fresh-animations-classic-horses","fresh-animations-classic-horses","经典马匹动画","rp-anim","马匹动画扩展"),
+    ("stay-true","stay-true-x-better-ores-3d","Stay True 材质","rp-tex","原版风细节材质（Stay True 本体无 Modrinth 直链，用含 Stay True 的 3D 矿石合集替代）"),
+    ("animated-ore","animated-ore","Animated Ore 发光矿石","rp-tex","矿石发光易辨认"),
+    ("xaero-map-frame","xaeros-map-frame","Xaero 小地图边框","rp-ui","小地图边框美化"),
 ]
 
 def build_configs():
@@ -125,21 +158,31 @@ def latest_stable_loader():
         if v.get("stable"): return v["version"]
     raise RuntimeError("no stable Fabric Loader")
 
-def pick_version(slug, allow_beta):
-    qs = urllib.parse.urlencode({"game_versions": json.dumps([GAME_VERSION]), "loaders": json.dumps([LOADER])})
+def pick_version(slug, allow_beta, loaders=None):
+    loaders = loaders or [LOADER]
+    qs = urllib.parse.urlencode({"game_versions": json.dumps([GAME_VERSION]), "loaders": json.dumps(loaders)})
     versions = get_json(f"https://api.modrinth.com/v2/project/{slug}/version?{qs}")
-    cands = [v for v in versions if GAME_VERSION in (v.get("game_versions") or []) and LOADER in (v.get("loaders") or [])
+    cands = [v for v in versions if GAME_VERSION in (v.get("game_versions") or []) and any(l in (v.get("loaders") or []) for l in loaders)
              and (v.get("version_type") == "release" or (allow_beta and v.get("version_type") == "beta"))]
     if not cands: return None
     # 正式版优先，其次日期最新
     cands.sort(key=lambda v: (v.get("version_type") == "release", v["date_published"]), reverse=True)
     return cands[0]
 
+def pick_version_any(slug, loaders):
+    """资源包版本标注常滞后于游戏版本：取最新正式版（pack_format 兼容性由游戏判定）。"""
+    versions = get_json(f"https://api.modrinth.com/v2/project/{slug}/version")
+    cands = [v for v in versions if any(l in (v.get("loaders") or []) for l in loaders)
+             and v.get("version_type") == "release"]
+    if not cands: return None
+    cands.sort(key=lambda v: v["date_published"], reverse=True)
+    return cands[0]
+
 def primary_file(version):
     files = version.get("files") or []
     for f in files:
         if f.get("primary"): return f
-    jars = [f for f in files if f["filename"].lower().endswith(".jar")]
+    jars = [f for f in files if f["filename"].lower().endswith((".jar", ".zip"))]
     return jars[0] if jars else (files[0] if files else None)
 
 def download_hashes(url):
@@ -153,8 +196,10 @@ def download_hashes(url):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pack-version", default="2.1.2")
+    ap.add_argument("--pack-version", default="2.2.0")
     ap.add_argument("--out", default=str(Path(__file__).with_name("manifest.json")))
+    ap.add_argument("--reuse-mods", action="store_true",
+                    help="复用现有 manifest 的模组条目，只重新拉光影/资源包与配置")
     ap.add_argument("--configs-only", action="store_true",
                     help="只把 config-presets 嵌入现有 manifest 并升版本，不重新拉模组")
     args = ap.parse_args()
@@ -162,9 +207,7 @@ def main():
         manifest = json.loads(Path(args.out).read_text(encoding="utf-8"))
         manifest["packVersion"] = args.pack_version
         manifest["updatedAt"] = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
-        manifest["changelog"] = ("整合包 2.1.2：修复全新安装 options 预置被游戏重置（完整模板打底，简体中文/视距12/左Alt说话生效）；远程下发配置第一批——SVC 按键说话左 Alt、Xaero 小地图、"
-            "MiniHUD 坐标光照、视距 12 与光影默认关、玉简洁显示、动态光源手持发光、按键统一表；"
-            "首次写入不覆盖玩家改动，合并项版本升级才重推。")
+        manifest["changelog"] = "整合包 " + args.pack_version + "：远程配置更新（首次写入不覆盖玩家改动，合并项版本升级才重推）。"
         manifest["configs"] = build_configs()
         Path(args.out).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote {args.out}: packVersion={args.pack_version}, {len(manifest['configs'])} configs embedded, {len(manifest['files'])} files unchanged")
@@ -172,7 +215,11 @@ def main():
     loader_version = latest_stable_loader()
     print(f"Fabric Loader latest stable: {loader_version}")
     files, excluded = [], []
-    for stem, slug, name, group, note, allow_beta in MODS:
+    if args.reuse_mods:
+        old = json.loads(Path(args.out).read_text(encoding="utf-8"))
+        files = [f for f in old["files"] if f.get("category", "mod") == "mod"]
+        print(f"复用现有模组条目 {len(files)} 个")
+    for stem, slug, name, group, note, allow_beta in ([] if args.reuse_mods else MODS):
         version = pick_version(slug, allow_beta)
         if version is None:
             excluded.append((stem, slug)); print(f"EXCLUDE {slug}: no {GAME_VERSION} fabric release"); continue
@@ -194,12 +241,39 @@ def main():
             "modrinth": {"project": slug, "version": version["version_number"],
                          "versionId": version["id"], "filename": f["filename"]},
         })
+    for entries, category, loaders, folder in (
+            (SHADERS, "shader", ["iris"], "shaderpacks"),
+            (RESOURCEPACKS, "resourcepack", ["minecraft"], "resourcepacks")):
+        for stem, slug, name, group, note in entries:
+            version = pick_version(slug, False, loaders)
+            if version is None and category == "resourcepack":
+                version = pick_version_any(slug, loaders)
+                if version is not None:
+                    print(f"NOTE {slug}: 无 {GAME_VERSION} 标注，取最新正式版 {version['version_number']}（标注至 {max(version.get('game_versions') or ['?'])}）")
+            if version is None:
+                excluded.append((stem, slug)); print(f"EXCLUDE {slug}: no {GAME_VERSION} {loaders} release"); continue
+            f = primary_file(version)
+            if f is None:
+                excluded.append((stem, slug)); print(f"EXCLUDE {slug}: no file"); continue
+            sha256, sha512, size = download_hashes(f["url"])
+            expected = (f.get("hashes") or {}).get("sha512")
+            if expected and expected.lower() != sha512:
+                print(f"ERROR {slug}: sha512 mismatch", file=sys.stderr); return 1
+            print(f"OK {slug}: {version['version_number']} [{version['version_type']}] {size} bytes sha512 verified")
+            files.append({
+                "id": stem, "name": name, "group": group,
+                "presetFull": True, "presetLite": False,
+                "note": note,
+                "path": f"{folder}/{f['filename']}", "url": f["url"],
+                "sha256": sha256, "sha512": sha512, "size": size, "category": category,
+                "modrinth": {"project": slug, "version": version["version_number"],
+                             "versionId": version["id"], "filename": f["filename"]},
+            })
     now = datetime.now(timezone(timedelta(hours=8)))
     manifest = {
         "packVersion": args.pack_version,
         "updatedAt": now.isoformat(timespec="seconds"),
-        "changelog": "整合包 2.0：基于 Aer晨QwQ AC26.3 选型，完整版/轻量版两预设+可选分类（风景沉浸/建筑生电/额外增强），按电脑配置自动推荐，可自定义勾选。模组直链 Modrinth 官方 CDN。星光 ScalableLux 与更好的进度暂无 26.3 正式版，未收录。",
-        "credit": "模组选型基于 Aer晨QwQ 的 AC26.3 基础整合包",
+        "changelog": "整合包 2.2.0：分类重构（一级模组/光影包/资源包/配置预置，二级功能分类，三级逐个勾选）；新增 5 个光影包（完整版首次同步按显卡分档默认启用，检测不到显卡不启用）与 6 个资源包（默认启用）；远程配置第二批 12 份。轻量版只装核心模组。",
         "minecraft": GAME_VERSION,
         "loader": {"type": "fabric", "version": loader_version},
         "server": {"name": "森域长物", "address": "play.akihito.dpdns.org"},

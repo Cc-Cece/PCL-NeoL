@@ -1,0 +1,7 @@
+{
+  "enabled": true,
+  "leafSize": 5,
+  "leafSpawnRate": 20,
+  "snowflakeSpawnRate": 30,
+  "windEnabled": true
+}

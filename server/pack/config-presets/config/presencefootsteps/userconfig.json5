@@ -1,0 +1,16 @@
+{
+  "volume": {
+    "volume": 70,
+    "foliageSoundsVolume": 60,
+    "clientPlayerVolume": 100,
+    "passiveEntitiesVolume": 80,
+    "wetSoundsVolume": 50,
+    "hostileEntitiesVolume": 100,
+    "otherPlayerVolume": 100
+  },
+  "sound": {
+    "footwear": true,
+    "global": true,
+    "multiplayer": true
+  }
+}

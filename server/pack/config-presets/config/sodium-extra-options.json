@@ -1,0 +1,11 @@
+{
+  "particle_settings": {
+    "rain_splash": false
+  },
+  "extra_settings": {
+    "show_fps": false,
+    "show_coords": false,
+    "instant_sneak": false,
+    "steady_debug_hud": true
+  }
+}

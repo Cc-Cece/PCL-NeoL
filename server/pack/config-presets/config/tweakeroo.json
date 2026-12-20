@@ -1,0 +1,8 @@
+{
+  "Generic": {
+    "handRestockPre": true,
+    "fastPlacementRememberOrientation": true,
+    "mapPreviewRequireShift": true,
+    "shulkerDisplayRequireShift": true
+  }
+}

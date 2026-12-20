@@ -1,0 +1,7 @@
+{
+  "safeMode": true,
+  "renderNametagsThroughWalls": true,
+  "tracingDistance": 128,
+  "tickCulling": true,
+  "blockEntityFrustumCulling": true
+}

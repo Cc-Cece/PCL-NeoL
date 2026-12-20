@@ -326,6 +326,7 @@ Public Class PageLaunchRight
         Try
             Dim Manifest = Await New PackSync().FetchManifestAsync()
             If Manifest IsNot Nothing Then
+                ModNeoLPack.MigrateCustomForNewContent(Manifest)
                 PackManifestCache = Manifest
                 UpdateDownloadCard()
                 If ModNeoLPack.IsCustom() Then ShowPackOptions()
@@ -419,41 +420,51 @@ Public Class PageLaunchRight
         IsBuildingPackOptions = True
         Try
             PanPackOptions.Children.Clear()
-            For Each Group In New String() {"scenery", "building", "decor", "extra"}
-                Dim Entries = PackManifestCache.Files.Where(
-                    Function(F) F IsNot Nothing AndAlso String.Equals(F.Group, Group, StringComparison.OrdinalIgnoreCase)).ToList()
-                If Entries.Count = 0 Then Continue For
-                Dim GroupSize As Long = Entries.Sum(Function(F) F.Size)
-                Dim AllOn As Boolean = Entries.All(Function(F) ModNeoLPack.IsSelected(F))
-                Dim GroupCheck As New MyCheckBox With {
-                    .Text = $"{ModNeoLPack.GroupName(Group)}（整组，{ModNeoLPack.SizeText(GroupSize)}）",
-                    .Checked = AllOn, .Height = 26, .Margin = New Thickness(0, 10, 0, 2)}
-                Dim CapturedGroup As String = Group
-                AddHandler GroupCheck.Change,
-                    Sub(Sender, User)
-                        If Not User OrElse IsBuildingPackOptions Then Return
-                        ModNeoLPack.SetGroupSelected(PackManifestCache, CapturedGroup, GroupCheck.Checked)
-                        OnPackSelectionChanged()
-                    End Sub
-                PanPackOptions.Children.Add(GroupCheck)
-                For Each Entry In Entries
-                    Dim Note As String = If(String.IsNullOrWhiteSpace(Entry.Note), "", $"，{Entry.Note}")
-                    Dim Check As New MyCheckBox With {
-                        .Text = $"{Entry.Name}（{ModNeoLPack.SizeText(Entry.Size)}{Note}）",
-                        .Checked = ModNeoLPack.IsSelected(Entry), .Height = 24,
-                        .Margin = New Thickness(24, 0, 0, 0)}
-                    Dim CapturedId As String = Entry.Id
-                    AddHandler Check.Change,
+            '一级分区（模组/光影包/资源包）-> 二级分类整组开关 -> 三级逐个勾选
+            For Each Section In ModNeoLPack.Sections
+                Dim SectionEntries = PackManifestCache.Files.Where(
+                    Function(F) F IsNot Nothing AndAlso Section.Groups.Contains(If(F.Group, "").ToLowerInvariant())).ToList()
+                If SectionEntries.Count = 0 Then Continue For
+                Dim SectionSize As Long = SectionEntries.Where(Function(F) ModNeoLPack.IsSelected(F)).Sum(Function(F) F.Size)
+                PanPackOptions.Children.Add(New TextBlock With {
+                    .Text = $"{Section.Name}（已选 {ModNeoLPack.SizeText(SectionSize)}）",
+                    .FontSize = 13, .FontWeight = FontWeights.Bold, .Margin = New Thickness(0, 12, 0, 0)})
+                For Each Group In Section.Groups
+                    Dim Entries = PackManifestCache.Files.Where(
+                        Function(F) F IsNot Nothing AndAlso String.Equals(F.Group, Group, StringComparison.OrdinalIgnoreCase)).ToList()
+                    If Entries.Count = 0 Then Continue For
+                    Dim GroupSize As Long = Entries.Sum(Function(F) F.Size)
+                    Dim AllOn As Boolean = Entries.All(Function(F) ModNeoLPack.IsSelected(F))
+                    Dim GroupCheck As New MyCheckBox With {
+                        .Text = $"{ModNeoLPack.GroupName(Group)}（整组，{ModNeoLPack.SizeText(GroupSize)}）",
+                        .Checked = AllOn, .Height = 26, .Margin = New Thickness(12, 6, 0, 2)}
+                    Dim CapturedGroup As String = Group
+                    AddHandler GroupCheck.Change,
                         Sub(Sender, User)
                             If Not User OrElse IsBuildingPackOptions Then Return
-                            ModNeoLPack.SetModSelected(PackManifestCache, CapturedId, Check.Checked)
+                            ModNeoLPack.SetGroupSelected(PackManifestCache, CapturedGroup, GroupCheck.Checked)
                             OnPackSelectionChanged()
                         End Sub
-                    PanPackOptions.Children.Add(Check)
+                    PanPackOptions.Children.Add(GroupCheck)
+                    For Each Entry In Entries
+                        Dim Note As String = If(String.IsNullOrWhiteSpace(Entry.Note), "", $"，{Entry.Note}")
+                        Dim Check As New MyCheckBox With {
+                            .Text = $"{Entry.Name}（{ModNeoLPack.SizeText(Entry.Size)}{Note}）",
+                            .Checked = ModNeoLPack.IsSelected(Entry), .Height = 24,
+                            .Margin = New Thickness(36, 0, 0, 0)}
+                        Dim CapturedId As String = Entry.Id
+                        AddHandler Check.Change,
+                            Sub(Sender, User)
+                                If Not User OrElse IsBuildingPackOptions Then Return
+                                ModNeoLPack.SetModSelected(PackManifestCache, CapturedId, Check.Checked)
+                                OnPackSelectionChanged()
+                            End Sub
+                        PanPackOptions.Children.Add(Check)
+                    Next
                 Next
             Next
             PanPackOptions.Children.Add(New TextBlock With {
-                .Text = "核心优化/功能/语音与前置定死不可关；光影装但默认不启用光影包。改动点「应用更改并同步」后增量增删，自加模组不受影响。",
+                .Text = "配置预置（配置预置分区）自动跟随对应模组，无需开关。核心模组定死不可关；完整版首次同步按显卡分档默认启用光影（检测不到显卡不启用），资源包默认启用，之后改动听你的。改动点「应用更改并同步」后增量增删，自加文件不受影响。",
                 .FontSize = 11, .TextWrapping = TextWrapping.Wrap, .Margin = New Thickness(0, 10, 0, 0)})
         Finally
             IsBuildingPackOptions = False

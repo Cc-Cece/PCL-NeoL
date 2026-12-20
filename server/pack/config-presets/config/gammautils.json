@@ -1,0 +1,8 @@
+{
+  "gamma": {
+    "value": 1.0,
+    "defaultGamma": 100,
+    "toggledGamma": 1500,
+    "resetOnClose": false
+  }
+}

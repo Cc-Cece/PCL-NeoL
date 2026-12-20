@@ -1,0 +1,9 @@
+{
+  "toggleEnchants": true,
+  "toggleArmorTypes": true,
+  "toggleDurability": true,
+  "toggleMending": true,
+  "toggleEmptyBar": true,
+  "toggleHideBarWithoutArmor": true,
+  "toggleArmorTrims": true
+}
