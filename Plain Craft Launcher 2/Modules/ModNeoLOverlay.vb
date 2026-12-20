@@ -630,16 +630,22 @@ Public Module ModNeoLOverlay
             .Text = $"森域长物语音 · {Members.Count} 人在线", .Foreground = BrushSubText, .FontSize = 11,
             .HorizontalAlignment = HorizontalAlignment.Center, .Margin = New Thickness(0, 0, 0, 12)})
 
-        Dim MemberRow As New StackPanel With {.Orientation = Orientation.Horizontal, .HorizontalAlignment = HorizontalAlignment.Center, .Margin = New Thickness(0, 0, 0, 12)}
+        Dim MemberRow As New WrapPanel With {.HorizontalAlignment = HorizontalAlignment.Center, .Margin = New Thickness(0, 0, 0, 12), .MaxWidth = 420}
         For Each Member In Members
-            Dim Cell As New StackPanel With {.Margin = New Thickness(8, 0, 8, 0), .MaxWidth = 76}
+            '名字区放宽自适应，长名字完整显示不省略；「（我）」单独小字标在名字下方，不占名字宽度
+            Dim Cell As New StackPanel With {.Margin = New Thickness(8, 0, 8, 6), .MinWidth = 64}
             Dim Ava = MakeAvatar(Member.Name, 46, Member.IsSpeaking)
             Ava.HorizontalAlignment = HorizontalAlignment.Center
             Cell.Children.Add(Ava)
             Cell.Children.Add(New TextBlock With {
-                .Text = Member.Name & If(Member.IsSelf, "（我）", ""), .Foreground = BrushText, .FontSize = 11,
+                .Text = Member.Name, .Foreground = BrushText, .FontSize = 11,
                 .HorizontalAlignment = HorizontalAlignment.Center, .Margin = New Thickness(0, 5, 0, 0),
-                .TextTrimming = TextTrimming.CharacterEllipsis, .ToolTip = Member.Name})
+                .ToolTip = Member.Name})
+            If Member.IsSelf Then
+                Cell.Children.Add(New TextBlock With {
+                    .Text = "（我）", .Foreground = BrushGreen, .FontSize = 10,
+                    .HorizontalAlignment = HorizontalAlignment.Center})
+            End If
             MemberRow.Children.Add(Cell)
         Next
         If Members.Count = 0 Then

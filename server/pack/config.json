@@ -27,10 +27,10 @@
     "forceUpdate": false
   },
   "launcher": {
-    "latestVersion": "1.3.0",
+    "latestVersion": "1.3.1",
     "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
-    "sha256": "341b08c344f4568431affc8eab5af1f6302cbbff8397ac294b351f4833bd277c",
+    "sha256": "e8f5d9e04eec3d303b05902d508a6aa5b7a0203c726ffe2677ce76e858e9c444",
     "forceUpdate": false,
-    "changelog": "1.3.0：整合包两预设+可选分类（完整版/轻量版自动推荐，风景沉浸/建筑生电/装饰/额外增强可勾选），选型基于 Aer晨QwQ AC26.3。"
+    "changelog": "1.3.1：修复语音悬浮窗按钮点击无反应，悬浮窗加动效（展开淡入滑动、按钮悬停放大、说话头像呼吸）。"
   }
 }
