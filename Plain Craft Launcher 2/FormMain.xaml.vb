@@ -441,9 +441,10 @@ Public Class FormMain
             End Try
             '上报
             Telemetry("启动")
-            '开源版本提示
-            If VersionBranchMain = "OpenSource" Then
-                MyMsgBox($"该版本中无法使用以下特性：{vbCrLf}- CurseForge API 调用：需要自行申请 API Key，然后添加到 ModSecret.vb 的开头{vbCrLf}- 正版登录：需要自行向微软申请 Client ID，然后添加到 ModSecret.vb 的开头{vbCrLf}- 更新与联网通知：避免滥用隐患{vbCrLf}- 主题切换：这是需要赞助解锁的纪念性质的功能，别让赞助者太伤心啦……{vbCrLf}- 百宝箱：开发早期往里面塞了些开发工具，整理起来太麻烦了……", "开源版本说明")
+            '森域长物修改版说明：仅首次启动弹一次
+            If VersionBranchMain = "OpenSource" AndAlso Not Settings.Get(Of Boolean)("NeoLOpenSourceShown") Then
+                Settings.Set("NeoLOpenSourceShown", True)
+                MyMsgBox($"欢迎使用「森域长物修改版」！{vbCrLf}{vbCrLf}本启动器是 PCL 的第三方修改版，专为森域长物服务器准备：主页有公告、服务器地址、语音频道和整合包一键下载，装好后点开始游戏即可直达进服。{vbCrLf}{vbCrLf}正版登录与 CurseForge 下载在本版中已内置可用，无需额外配置；启动器更新走森域长物自己的通道，有新版本时主页会提示。", "森域长物修改版")
             End If
         End Sub, "初始化", ThreadPriority.Lowest)
 
@@ -1232,8 +1233,7 @@ Public Class FormMain
         LinkMain = 0
         OtherHelp = 0
         OtherAbout = 1
-        OtherTest = 2
-        OtherNeoL = 5
+        OtherNeoL = 2
         InstanceOverall = 0
         InstanceSetup = 1
         InstanceModify = 2

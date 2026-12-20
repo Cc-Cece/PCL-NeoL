@@ -116,6 +116,8 @@ Public Class Settings
         New Setting("NeoLInviteCode", "", Source:=Sources.Registry),
         New Setting("NeoLVoiceMode", 0, Source:=Sources.Registry),
         New Setting("NeoLPttHotkeyEnabled", True, Source:=Sources.Registry),
+        New Setting("NeoLDirectJoin", True, Source:=Sources.Registry),
+        New Setting("NeoLOpenSourceShown", False, Source:=Sources.Registry),
         New Setting("ToolHelpChinese", True, Source:=Sources.Registry),
         New Setting("ToolDownloadThread", 63, Source:=Sources.Registry),
         New Setting("ToolDownloadSpeed", 42, Source:=Sources.Registry, OnChanged:=AddressOf ModNet.UpdateNetTaskSpeedLimitHigh),

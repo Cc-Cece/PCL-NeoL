@@ -1,7 +1,20 @@
-Imports System.Windows.Threading
+Imports NeoLCore
 
+''' <summary>
+''' 主页右侧：森域长物四卡片（公告 / 服务器地址 / 语音 / 下载）。
+''' 卡片顺序与组成由远端配置 cardsNew（新人）/ cardsVeteran（老人）决定，
+''' 卡片类型本地实现，未知类型跳过；离线时 RemoteConfig 自动回退缓存/默认值。
+''' </summary>
 Public Class PageLaunchRight
-    Implements IRefreshable, IDispatcherUnhandledException
+    Implements IRefreshable
+
+    Private IsInitializing As Boolean = False
+    Private IsEventsInit As Boolean = False
+    Private IsSyncing As Boolean = False
+    Private IsVoiceBusy As Boolean = False
+    Private HasPackUpdate As Boolean = False
+    Private IsPackUpdateChecked As Boolean = False
+    Private LatestPackVersion As String = ""
 
     Private Sub Init() Handles Me.Loaded
         PanBack.ScrollToHome()
@@ -10,283 +23,388 @@ Public Class PageLaunchRight
         PanHint.Visibility =
             (BuildType <> BuildTypes.Release AndAlso VersionBranchMain = "Official" AndAlso
              CurrentRank < DonationRank.Rank23 AndAlso Not Settings.Get(Of Boolean)("HintSnapshot")).ToVisibility
-    End Sub
-
-#Region "主页"
-
-    ''' <summary>
-    ''' 刷新主页。
-    ''' </summary>
-    Private Sub Refresh() Handles Me.Loaded
-        RunInThread(
-        Sub()
-            Try
-                SyncLock RefreshLock
-                    RefreshReal()
-                End SyncLock
-            Catch ex As Exception
-                Logger.Error(ex, "加载 PCL 主页自定义信息失败", If(ModeDebug, LogBehavior.Alert, LogBehavior.Toast))
-            End Try
-        End Sub)
-    End Sub
-    Private Sub RefreshReal()
-        Dim Content As String = Nothing, Url As String = Nothing
-        Select Case Settings.Get(Of Integer)("UiCustomType")
-            Case 1
-                '加载本地文件
-                Logger.Info("主页自定义数据来源：本地文件")
-                Content = FileUtils.TryReadAsString(Paths.Base & "PCL\Custom.xaml")
-            Case 2
-                '联网下载
-                Url = Settings.Get(Of String)("UiCustomNet")
-            Case 3
-                '预设
-                Select Case Settings.Get(Of Integer)("UiCustomPreset")
-                    Case 0
-                        Logger.Info("主页预设：你知道吗")
-                        Content = "
-                            <local:MyCard Title=""你知道吗？"" Margin=""0,0,0,15"">
-                                <TextBlock Margin=""25,38,23,15"" FontSize=""13.5"" IsHitTestVisible=""False"" Text=""{hint}"" TextWrapping=""Wrap"" Foreground=""{DynamicResource ColorBrush1}"" />
-                                <local:MyIconButton Height=""22"" Width=""22"" Margin=""9"" VerticalAlignment=""Top"" HorizontalAlignment=""Right"" 
-                                    EventType=""刷新主页"" EventData=""/""
-                                    Logo=""M512.0 838.3c-80.2 0-153.4-29.3-210.2-77.4l75.5-75.5c11.5-11.5 25.8-22.0 25.8-37.0a27.2 27.2 0 0 0-27.1-27.1H104.0c-27.1 0-27.1 23.9-27.1 27.1v271.9a27.1 27.1 0 0 0 27.1 27.1c15.0 0 27.8-16.6 42.5-31.2l77.9-77.9c76.6 67.7 177.1 108.9 287.4 108.9 221.7 0 404.5-166.0 431.2-380.6h-109.8c-25.9 154.2-159.7 271.9-321.3 271.9zM919.9 76.6c-15.0 0-27.8 16.6-42.5 31.3L799.5 185.8c-76.5-67.7-177.1-108.9-287.4-108.9-221.8 0-404.5 166.1-431.3 380.6H190.6c25.9-154.2 159.7-271.9 321.4-271.9 80.2 0 153.4 29.3 210.1 77.4l-75.5 75.5c-11.6 11.5-25.8 22.0-25.8 37.1a27.2 27.2 0 0 0 27.1 27.1h271.9c27.1 0 27.1-23.9 27.1-27.1V103.8a27.1 27.1 0 0 0-27.1-27.1z"" />
-                            </local:MyCard>"
-                    Case 1
-                        Logger.Info("主页预设：回声洞")
-                        Content = "
-                            <local:MyCard Title=""回声洞"" Margin=""0,0,0,15"">
-                                <TextBlock Margin=""25,38,23,15"" FontSize=""13.5"" IsHitTestVisible=""False"" Text=""{cave}"" TextWrapping=""Wrap"" Foreground=""{DynamicResource ColorBrush1}"" />
-                                <local:MyIconButton Height=""22"" Width=""22"" Margin=""9"" VerticalAlignment=""Top"" HorizontalAlignment=""Right"" 
-                                    EventType=""刷新主页"" EventData=""/""
-                                    Logo=""M512.0 838.3c-80.2 0-153.4-29.3-210.2-77.4l75.5-75.5c11.5-11.5 25.8-22.0 25.8-37.0a27.2 27.2 0 0 0-27.1-27.1H104.0c-27.1 0-27.1 23.9-27.1 27.1v271.9a27.1 27.1 0 0 0 27.1 27.1c15.0 0 27.8-16.6 42.5-31.2l77.9-77.9c76.6 67.7 177.1 108.9 287.4 108.9 221.7 0 404.5-166.0 431.2-380.6h-109.8c-25.9 154.2-159.7 271.9-321.3 271.9zM919.9 76.6c-15.0 0-27.8 16.6-42.5 31.3L799.5 185.8c-76.5-67.7-177.1-108.9-287.4-108.9-221.8 0-404.5 166.1-431.3 380.6H190.6c25.9-154.2 159.7-271.9 321.4-271.9 80.2 0 153.4 29.3 210.1 77.4l-75.5 75.5c-11.6 11.5-25.8 22.0-25.8 37.1a27.2 27.2 0 0 0 27.1 27.1h271.9c27.1 0 27.1-23.9 27.1-27.1V103.8a27.1 27.1 0 0 0-27.1-27.1z"" />
-                            </local:MyCard>"
-                    Case 2
-                        Logger.Info("主页预设：Minecraft 新闻")
-                        Url = "https://mcnews.meloong.com"
-                    Case 3
-                        Logger.Info("主页预设：简单主页")
-                        Url = "https://pclhomeplazaoss.lingyunawa.top:26994/d/Homepages/MFn233/Custom.xaml"
-                    Case 4
-                        Logger.Info("主页预设：每日整合包推荐")
-                        Url = "https://pclsub.sodamc.com/"
-                    Case 5
-                        Logger.Info("主页预设：Minecraft 皮肤推荐")
-                        Url = "https://forgepixel.com/pcl_sub_file"
-                    Case 6
-                        Logger.Info("主页预设：OpenBMCLAPI 仪表盘 Lite")
-                        Url = "https://pcl-bmcl.milu.ink/"
-                    Case 7
-                        Logger.Info("主页预设：主页市场")
-                        Url = "https://pclhomeplazaoss.lingyunawa.top:26994/p/Homepages/Homepage.Market/Custom.xaml"
-                    Case 8
-                        Logger.Info("主页预设：更新日志")
-                        Url = "https://pclhomeplazaoss.lingyunawa.top:26994/d/Homepages/Joker2184/UpdateHomepage.xaml"
-                    Case 9
-                        Logger.Info("主页预设：PCL 新功能说明书")
-                        Url = "https://raw.gitcode.com/WForst-Breeze/WhatsNewPCL/raw/main/Custom.xaml"
-                    Case 10
-                        Logger.Info("主页预设：OpenMCIM Dashboard")
-                        Url = "https://files.mcimirror.top/PCL"
-                    Case 11
-                        Logger.Info("主页预设：杂志主页")
-                        Url = "https://gh-proxy.com/https://github.com/Neclyon/Magazine-Homepage-PCL/raw/main/output/Custom.xaml"
-                    Case 12
-                        Logger.Info("主页预设：PCL GitHub 仪表盘")
-                        Url = "https://ddf.pcl-community.top/Custom.xaml"
-                    Case 13
-                        Logger.Info("主页预设：PCL 更新摘要")
-                        Url = "https://raw.gitcode.com/ENC_Euphony/PCL-AI-Summary-HomePage/raw/master/Custom.xaml"
-                    Case 14
-                        Logger.Info("主页预设：今日新闻热点")
-                        Url = "https://pcl.wyc-w.top/index.xaml"
-                    Case 15
-                        Logger.Info("主页预设：Minecraft 芝士站")
-                        Url = "https://mkss-services.awaeric.xyz"
-                    Case 16
-                        Logger.Info("主页预设：整合包推荐引擎")
-                        Url = "https://qawsedrftgyhujiko.fun/pcl2/Custom.xaml"
-                    Case 17
-                        Logger.Info("主页预设：Bangumi 番剧主页")
-                        Url = "https://bangumi.p.kaphia.top"
-                    Case 18
-                        Logger.Info("主页预设：Bilibili 热门")
-                        Url = "https://bilibili.p.kaphia.top"
-                    Case 19
-                        Logger.Info("主页预设：Music 云音乐热门")
-                        Url = "https://cloudmusic.p.kaphia.top"
-                    Case 20
-                        Logger.Info("主页预设：模组推荐")
-                        Url = "https://g-fish.dpdns.org/download/ModPage.xaml"
-                    Case 21
-                        Logger.Info("主页预设：每日游戏推荐")
-                        Url = "https://pcl.xn--9iq209asnop94b.top/download/GamePage.xaml"
-                    Case 22
-                        Logger.Info("主页预设：Wallpaper 每日壁纸")
-                        Url = "https://wallpaper.p.kaphia.top"
-                    Case 23
-                        Logger.Info("主页预设：Weather 天气预报")
-                        Url = "https://weather-p.kaphia.top/{variable:PCLDailyWeatherPage:choose}.xaml"
-                    Case 24
-                        Logger.Info("主页预设：新一代狗屁王大杂烩主页")
-                        Url = "https://end.g-fish.dpdns.org/Custom.xaml"
-                End Select
-        End Select
-        '联网下载
-        If Not String.IsNullOrWhiteSpace(Url) Then
-            '替换自定义变量与设置
-            Url = ArgumentReplace(Url, AddressOf WebUtility.HtmlEncode)
-            If Url = Settings.Get(Of String)("CacheSavedPageUrl") AndAlso FileUtils.Exists(PathTemp & "Cache\Custom.xaml") Then
-                '缓存可用
-                Logger.Info("主页自定义数据来源：联网缓存文件")
-                Content = FileUtils.TryReadAsString(PathTemp & "Cache\Custom.xaml")
-                '后台更新缓存
-                OnlineLoader.Start((Url, False))
-            Else
-                '缓存不可用
-                Logger.Info("主页自定义数据来源：联网全新下载")
-                Hint("正在加载主页……")
-                RunInUiWait(Sub() LoadContent(Nothing)) '在加载结束前清空页面
-                Settings.Set("CacheSavedPageVersion", "")
-                OnlineLoader.Start((Url, True)) '下载完成后将会再次触发更新
-                Return
-            End If
-        End If
-        '同步到 UI
-        RunInUi(Sub() LoadContent(Content))
-    End Sub
-    Private RefreshLock As New Object
-
-    '联网获取主页文件
-    Private OnlineLoader As New LoaderTask(Of (Address As String, ShouldRefresh As Boolean), Integer)("下载主页", AddressOf OnlineLoaderSub) With {.ReloadTimeout = 10 * 60 * 1000}
-    Private Sub OnlineLoaderSub(Task As LoaderTask(Of (Address As String, ShouldRefresh As Boolean), Integer))
-        Dim Address As String = Task.Input.Address '#3721 中连续触发两次导致内容变化
-        Dim ShouldRefresh As Boolean = Task.Input.ShouldRefresh
+        InitEvents()
+        '直达进服复选框状态（作用于左侧开始游戏按钮，见 ModNeoLInstall / 启动逻辑）
+        IsInitializing = True
         Try
-            '获取版本校验地址
-            Dim VersionAddress As String
-            If Address.Contains(".xaml") Then
-                VersionAddress = Address.Replace(".xaml", ".xaml.ini")
-            Else
-                VersionAddress = Address.BeforeFirst("?")
-                If Not VersionAddress.EndsWithF("/") Then VersionAddress += "/"
-                VersionAddress += "version"
-                If Address.Contains("?") Then VersionAddress += "?" & Address.AfterFirst("?")
-            End If
-            '校验版本
-            Dim Version As String = ""
-            Try
-                Version = NetRequestByClientRetry(VersionAddress)
-                If Version.Length > 1000 Then Throw New Exception($"获取的主页版本过长（{Version.Length} 字符）")
-                Dim CurrentVersion As String = Settings.Get(Of String)("CacheSavedPageVersion")
-                If Version <> "" AndAlso CurrentVersion <> "" AndAlso Version = CurrentVersion Then
-                    Logger.Info($"当前缓存的主页已为最新，当前版本：{Version}，检查源：{VersionAddress}")
-                    Return
-                End If
-                Logger.Info($"需要下载联网主页，当前版本：{Version}，检查源：{VersionAddress}")
-            Catch exx As Exception
-                Logger.Warn(exx, $"联网获取主页版本失败")
-                Logger.Info($"无法检查联网主页版本，将直接下载，检查源：{VersionAddress}")
-            End Try
-            '实际下载
-            Dim FileContent As String = NetRequestByClientRetry(Address)
-            Logger.Info($"已联网下载主页，内容长度：{FileContent.Length}，来源：{Address}")
-            Settings.Set("CacheSavedPageUrl", Address)
-            Settings.Set("CacheSavedPageVersion", Version)
-            FileUtils.Write(PathTemp & "Cache\Custom.xaml", FileContent)
-            '若内容变更则要求刷新
-            If LoadedContentHash <> FileContent.GetStableHashCode() AndAlso ShouldRefresh Then Refresh()
+            CheckDirectJoin.Checked = Settings.Get(Of Boolean)("NeoLDirectJoin")
+        Finally
+            IsInitializing = False
+        End Try
+        '先用当前配置（默认值/缓存）渲染，再异步拉远端配置后刷新
+        RenderAll()
+        LoadRemoteConfigAsync()
+        CheckPackUpdateAsync()
+    End Sub
+
+    Private Sub InitEvents()
+        If IsEventsInit Then Return
+        IsEventsInit = True
+        AddHandler RemoteConfig.Updated, AddressOf OnRemoteConfigUpdated
+        AddHandler ModNeoL.Voice.StatusChanged, AddressOf OnVoiceStatusChanged
+        AddHandler ModNeoL.Voice.MembersChanged, AddressOf OnVoiceMembersChanged
+        AddHandler ModNeoL.Voice.SpeakingChanged, AddressOf OnVoiceSpeakingChanged
+    End Sub
+
+    Private Async Sub LoadRemoteConfigAsync()
+        Try
+            Await ModNeoL.EnsureRemoteConfigAsync()
+            RenderAll()
         Catch ex As Exception
-            Logger.Error(ex, $"下载主页失败（{Address}）", If(ModeDebug, LogBehavior.Alert, LogBehavior.Toast))
+            Logger.Warn(ex, "加载森域长物远端配置失败，主页继续使用缓存/默认配置")
         End Try
     End Sub
 
+    Private Sub OnRemoteConfigUpdated(sender As Object, e As EventArgs)
+        RunInUi(Sub() RenderAll())
+    End Sub
+
     ''' <summary>
-    ''' 立即强制刷新主页。
-    ''' 必须在 UI 线程调用。
+    ''' 立即强制刷新主页。必须在 UI 线程调用。
     ''' </summary>
     Public Sub ForceRefresh() Implements IRefreshable.Refresh
         Logger.Info("要求强制刷新主页")
-        ClearCache()
-        '实际的刷新
         If FrmMain.PageCurrent.Page = FormMain.PageType.Launch Then
             PanBack.ScrollToHome()
-            Refresh()
+            RenderAll()
+            IsPackUpdateChecked = False
+            CheckPackUpdateAsync()
         Else
             FrmMain.PageChange(FormMain.PageType.Launch)
         End If
     End Sub
 
-    ''' <summary>
-    ''' 清空主页缓存信息。
-    ''' </summary>
-    Private Sub ClearCache()
-        LoadedContentHash = Nothing
-        OnlineLoader.Input = ("", True)
-        Settings.Set("CacheSavedPageUrl", "")
-        Settings.Set("CacheSavedPageVersion", "")
-        Logger.Info("已清空主页缓存")
+#Region "卡片渲染"
+
+    Private Sub RenderAll()
+        UpdateBanner()
+        UpdateAnnouncementCard()
+        UpdateServerCard()
+        UpdateVoiceCard()
+        UpdateDownloadCard()
+        RenderCardOrder()
     End Sub
 
     ''' <summary>
-    ''' 从文本内容中加载主页。
-    ''' 必须在 UI 线程调用。
+    ''' 按远端配置的卡片顺序重排四卡片；未知类型跳过，未列出的卡片隐藏。
+    ''' 老人且整合包有更新时，下载卡提前到最前并展开。
     ''' </summary>
-    Private Sub LoadContent(Content As String)
-        Try
-            SyncLock LoadContentLock
-                '如果加载目标内容一致则不加载
-                Dim Hash = If(Content, "").GetStableHashCode()
-                If Hash = LoadedContentHash Then Return
-                LoadedContentHash = Hash
-                '实际加载内容
-                PanCustom.Children.Clear()
-                If String.IsNullOrWhiteSpace(Content) Then
-                    Logger.Info($"实例化：清空主页 UI，来源为空")
-                    Return
-                End If
-                Dim LoadStartTime As Date = Date.Now
-                '修改时应同时修改 PageOtherHelpDetail.Init
-                Content = ArgumentReplace(Content, AddressOf StringUtils.XmlEscape)
-                Do While Content.Contains("xmlns")
-                    Content = Content.RegexReplace("xmlns[^""']*(""|')[^""']*(""|')", "").Replace("xmlns", "") '禁止声明命名空间
-                Loop
-                Content = "<StackPanel xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"" xmlns:sys=""clr-namespace:System;assembly=mscorlib"" xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml"" xmlns:local=""clr-namespace:PCL;assembly=Plain Craft Launcher 2"" xmlns:core=""clr-namespace:MeloongCore;assembly=MeloongCore"" xmlns:corewpf=""clr-namespace:MeloongCore.Wpf;assembly=MeloongCore.Wpf"">" & Content & "</StackPanel>"
-                Logger.Info($"实例化：加载主页 UI 开始，最终内容长度：{Content.Count}")
-                PanCustom.Children.Add(GetObjectFromXML(Content))
-                '加载计时
-                Dim LoadCostTime = (Date.Now - LoadStartTime).Milliseconds
-                Logger.Info($"实例化：加载主页 UI 完成，耗时 {LoadCostTime}ms")
-                If LoadCostTime > 3000 Then Hint($"主页加载过于缓慢（花费了 {Math.Round(LoadCostTime / 1000, 1)} 秒），请向主页作者反馈此问题，或暂时停止使用该主页")
-            End SyncLock
-        Catch ex As Exception
-            Logger.Warn(ex, $"加载失败的主页内容：{vbCrLf}{Content}")
-            OnLoadContentFailed(ex)
-        End Try
+    Private Sub RenderCardOrder()
+        Dim Config = RemoteConfig.Current
+        Dim Veteran As Boolean = ModNeoL.IsVeteran()
+        Dim Order As IEnumerable(Of String) = If(Veteran, Config.CardsVeteran, Config.CardsNew)
+        If Order Is Nothing Then
+            Order = If(Veteran,
+                       New String() {"announcement", "server", "voice", "download"},
+                       New String() {"download", "server", "voice", "announcement"})
+        End If
+        Dim CardMap As New Dictionary(Of String, MyCard) From {
+            {"announcement", CardAnnouncement},
+            {"server", CardServer},
+            {"voice", CardVoice},
+            {"download", CardDownload}
+        }
+        Dim Ordered As New List(Of MyCard)
+        For Each CardType In Order
+            If CardType Is Nothing Then Continue For
+            Dim Card As MyCard = Nothing
+            If CardMap.TryGetValue(CardType.Trim().ToLowerInvariant(), Card) AndAlso Not Ordered.Contains(Card) Then
+                Ordered.Add(Card)
+            End If
+            '未知卡片类型直接跳过（远端新增类型时旧版启动器不崩）
+        Next
+        '老人有整合包更新：下载卡展开并提前到最前
+        If Veteran AndAlso HasPackUpdate AndAlso Ordered.Contains(CardDownload) Then
+            Ordered.Remove(CardDownload)
+            Ordered.Insert(0, CardDownload)
+        End If
+        '公告为空时不显示公告卡，避免空白卡片
+        Dim AnnouncementEmpty As Boolean = Config.Announcement Is Nothing OrElse
+            (String.IsNullOrWhiteSpace(Config.Announcement.Title) AndAlso String.IsNullOrWhiteSpace(Config.Announcement.Text))
+        PanCards.Children.Clear()
+        For Each Card In Ordered
+            Card.Visibility = If(Card Is CardAnnouncement AndAlso AnnouncementEmpty, Visibility.Collapsed, Visibility.Visible)
+            PanCards.Children.Add(Card)
+        Next
+        For Each Card In CardMap.Values
+            If Not Ordered.Contains(Card) Then Card.Visibility = Visibility.Collapsed
+        Next
     End Sub
-    ''' <summary>
-    ''' 加载主页失败时调用。
-    ''' </summary>
-    Private Sub OnLoadContentFailed(ex As Exception)
-        If ModeDebug OrElse Settings.Get(Of Integer)("UiCustomType") = 1 Then
-            Logger.Warn(ex, "加载主页失败")
-            If MyMsgBox(If(TypeOf ex Is UnauthorizedAccessException, ex.Message, $"主页内容编写有误，请根据下列错误信息进行检查：{vbCrLf}{ex.GetDisplay(False)}"),
-                        "加载主页失败", "重试", "取消") = 1 Then ForceRefresh()
-        Else
-            Logger.Error(ex, "加载主页失败", LogBehavior.Toast)
+
+    Private Sub UpdateBanner()
+        Dim HasUpdate As Boolean = False
+        Try
+            HasUpdate = NeoLHasLauncherUpdate()
+        Catch ex As Exception
+            Logger.Warn(ex, "检查启动器更新失败")
+        End Try
+        PanUpdateBanner.Visibility = HasUpdate.ToVisibility
+        If HasUpdate Then
+            Dim Latest As String = RemoteConfig.Current.Launcher?.LatestVersion
+            LabUpdateBanner.Text = If(String.IsNullOrWhiteSpace(Latest),
+                                      "森域长物修改版有新版本可用，建议更新后再启动游戏。",
+                                      $"森域长物修改版 v{Latest} 已发布，建议更新后再启动游戏。")
         End If
     End Sub
-    ''' <summary>
-    ''' 捕获主页在 Measure 和 Arrange 阶段抛出的异常。
-    ''' </summary>
-    Private Sub DispatcherUnhandledException(sender As Object, e As DispatcherUnhandledExceptionEventArgs) Implements IDispatcherUnhandledException.DispatcherUnhandledException
-        If TypeOf e.Exception IsNot Markup.XamlParseException Then Return
-        e.Handled = True
-        LoadContent(Nothing)
-        OnLoadContentFailed(e.Exception)
+
+    Private Sub BtnSelfUpdate_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnSelfUpdate.Click
+        NeoLStartSelfUpdate()
     End Sub
 
-    Private LoadedContentHash As ULong? = Nothing
-    Private LoadContentLock As New Object
+    Private Sub UpdateAnnouncementCard()
+        Dim Announcement = RemoteConfig.Current.Announcement
+        If Announcement Is Nothing Then Return
+        CardAnnouncement.Title = If(String.IsNullOrWhiteSpace(Announcement.Title), "公告", Announcement.Title)
+        LabAnnouncementDate.Text = If(Announcement.[Date], "")
+        LabAnnouncementDate.Visibility = (Not String.IsNullOrWhiteSpace(Announcement.[Date])).ToVisibility
+        LabAnnouncementText.Text = If(Announcement.Text, "")
+    End Sub
+
+    Private Sub UpdateServerCard()
+        Dim Server = RemoteConfig.Current.Server
+        If Server Is Nothing Then Return
+        LabServerName.Text = If(String.IsNullOrWhiteSpace(Server.Name), "森域长物", Server.Name)
+        LabServerAddress.Text = ServerAddressText()
+    End Sub
+
+    Private Function ServerAddressText() As String
+        Dim Server = RemoteConfig.Current.Server
+        If Server Is Nothing OrElse String.IsNullOrWhiteSpace(Server.Address) Then Return "play.akihito.dpdns.org"
+        If Server.Port > 0 AndAlso Server.Port <> 25565 Then Return $"{Server.Address}:{Server.Port}"
+        Return Server.Address
+    End Function
+
+    Private Sub BtnCopyServer_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnCopyServer.Click
+        ClipboardSet(ServerAddressText())
+    End Sub
+
+    Private Sub CheckDirectJoin_Change(sender As Object, user As Boolean) Handles CheckDirectJoin.Change
+        If IsInitializing Then Return
+        Settings.Set("NeoLDirectJoin", CheckDirectJoin.Checked)
+    End Sub
+
+#End Region
+
+#Region "下载卡"
+
+    Private Sub UpdateDownloadCard()
+        Dim Veteran As Boolean = ModNeoL.IsVeteran()
+        '老人无更新且未在同步时折叠为一行；有更新/同步中展开
+        Dim Collapsed As Boolean = Veteran AndAlso Not HasPackUpdate AndAlso Not IsSyncing
+        PanDownloadFull.Visibility = (Not Collapsed).ToVisibility
+        PanDownloadLine.Visibility = Collapsed.ToVisibility
+        If IsSyncing Then Return '同步中状态文字由进度回调维护
+        Dim LocalVersion As String = ""
+        Try
+            LocalVersion = ModNeoLInstall.GetLocalPackVersion()
+        Catch ex As Exception
+            Logger.Warn(ex, "读取本地整合包版本失败")
+        End Try
+        Dim VersionText As String = If(String.IsNullOrWhiteSpace(LocalVersion), "", $"（v{LocalVersion}）")
+        If Not Veteran Then
+            LabDownloadStatus.Text = "尚未安装森域长物整合包，点一键下载即可装好游戏与优化模组。"
+            BtnDownload.Text = "一键下载"
+            BtnDownload.ColorType = MyButton.ColorState.Highlight
+        ElseIf HasPackUpdate Then
+            Dim LatestText As String = If(String.IsNullOrWhiteSpace(LatestPackVersion), "", $" v{LatestPackVersion}")
+            LabDownloadStatus.Text = $"整合包有新版本{LatestText}（当前{VersionText}），建议更新后再进服。"
+            BtnDownload.Text = "立即更新"
+            BtnDownload.ColorType = MyButton.ColorState.Highlight
+        Else
+            LabDownloadStatus.Text = $"整合包已安装{VersionText}，可以开始游戏了。"
+            LabDownloadLineStatus.Text = $"整合包已安装{VersionText}"
+            BtnDownload.Text = "检查更新"
+            BtnDownload.ColorType = MyButton.ColorState.Normal
+        End If
+        BtnDownload.IsEnabled = True
+        BtnDownloadLine.IsEnabled = True
+    End Sub
+
+    Private Async Sub CheckPackUpdateAsync()
+        If IsPackUpdateChecked Then Return
+        IsPackUpdateChecked = True
+        Try
+            If Not ModNeoL.IsVeteran() Then Return
+            Dim Info = Await ModNeoLInstall.CheckPackUpdateAsync()
+            HasPackUpdate = Info IsNot Nothing AndAlso Info.HasUpdate
+            LatestPackVersion = If(Info?.LatestVersion, "")
+            UpdateDownloadCard()
+            RenderCardOrder()
+        Catch ex As Exception
+            Logger.Warn(ex, "检查整合包更新失败")
+        End Try
+    End Sub
+
+    Private Async Sub BtnDownload_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnDownload.Click, BtnDownloadLine.Click
+        If IsSyncing Then Return
+        '已装且无已知更新时，按钮是「检查更新」：先查，有更新才同步
+        If ModNeoL.IsVeteran() AndAlso Not HasPackUpdate Then
+            BtnDownload.IsEnabled = False
+            BtnDownloadLine.IsEnabled = False
+            LabDownloadStatus.Text = "正在检查整合包更新……"
+            LabDownloadLineStatus.Text = "正在检查整合包更新……"
+            Try
+                Dim Info = Await ModNeoLInstall.CheckPackUpdateAsync()
+                HasPackUpdate = Info IsNot Nothing AndAlso Info.HasUpdate
+                LatestPackVersion = If(Info?.LatestVersion, "")
+            Catch ex As Exception
+                Logger.Warn(ex, "检查整合包更新失败")
+                HasPackUpdate = False
+            End Try
+            UpdateDownloadCard()
+            RenderCardOrder()
+            If Not HasPackUpdate Then
+                Hint("整合包已是最新版本", HintType.Green)
+                Return
+            End If
+        End If
+        SyncPackAsync()
+    End Sub
+
+    Private Async Sub SyncPackAsync()
+        If IsSyncing Then Return
+        IsSyncing = True
+        UpdateDownloadCard() '展开下载卡
+        BtnDownload.IsEnabled = False
+        BtnDownloadLine.IsEnabled = False
+        BtnDownload.Text = "下载中……"
+        PanDownloadProgress.Visibility = Visibility.Visible
+        SetDownloadProgress(-1)
+        LabDownloadStatus.Text = "正在准备下载……"
+        Try
+            Dim Success As Boolean = Await ModNeoLInstall.SyncAllAsync(AddressOf OnSyncProgress)
+            If Success Then
+                HasPackUpdate = False
+                Hint("森域长物整合包已就绪，可以开始游戏了", HintType.Green)
+            Else
+                Hint("整合包下载未完成，请检查网络后重试", HintType.Red)
+            End If
+        Catch ex As Exception
+            Logger.Error(ex, "同步森域长物整合包失败", LogBehavior.Toast)
+            LabDownloadStatus.Text = "下载失败：" & ex.Message
+        Finally
+            IsSyncing = False
+            PanDownloadProgress.Visibility = Visibility.Collapsed
+            UpdateDownloadCard()
+            RenderCardOrder() '装好后切换为老人顺序
+        End Try
+    End Sub
+
+    Private Sub OnSyncProgress(StatusText As String, Ratio As Double)
+        RunInUi(Sub()
+                    If Not String.IsNullOrWhiteSpace(StatusText) Then LabDownloadStatus.Text = StatusText
+                    SetDownloadProgress(Ratio)
+                End Sub)
+    End Sub
+
+    Private Sub SetDownloadProgress(Ratio As Double)
+        'Ratio 为 -1 表示不确定进度，显示一半
+        Dim Clamped As Double = If(Ratio < 0, 0.5, Math.Max(0, Math.Min(1, Ratio)))
+        ColDownloadProgressA.Width = New GridLength(Clamped, GridUnitType.Star)
+        ColDownloadProgressB.Width = New GridLength(Math.Max(0.0001, 1 - Clamped), GridUnitType.Star)
+    End Sub
+
+#End Region
+
+#Region "语音卡"
+
+    Private Sub UpdateVoiceCard()
+        Dim State = ModNeoL.Voice.State
+        Select Case State
+            Case VoiceConnectionState.Disconnected
+                BtnVoiceConnect.Text = "连接语音"
+                BtnVoiceConnect.ColorType = MyButton.ColorState.Highlight
+                If String.IsNullOrWhiteSpace(LabVoiceStatus.Text) OrElse LabVoiceStatus.Text = "未连接" Then
+                    LabVoiceStatus.Text = "未连接"
+                End If
+            Case VoiceConnectionState.Connecting, VoiceConnectionState.Reconnecting
+                BtnVoiceConnect.Text = "取消连接"
+                BtnVoiceConnect.ColorType = MyButton.ColorState.Red
+            Case VoiceConnectionState.Connected
+                BtnVoiceConnect.Text = "断开语音"
+                BtnVoiceConnect.ColorType = MyButton.ColorState.Red
+        End Select
+        '未填邀请码时显示输入框；已保存邀请码则直接用保存的连接
+        Dim SavedCode As String = Settings.Get(Of String)("NeoLInviteCode")
+        Dim NeedInput As Boolean = String.IsNullOrWhiteSpace(SavedCode) AndAlso State = VoiceConnectionState.Disconnected
+        TextVoiceInviteCode.Visibility = NeedInput.ToVisibility
+        If NeedInput AndAlso String.IsNullOrWhiteSpace(TextVoiceInviteCode.Text) AndAlso Not String.IsNullOrWhiteSpace(SavedCode) Then
+            TextVoiceInviteCode.Text = SavedCode
+        End If
+        RenderVoiceMembers(ModNeoL.Voice.GetMembersSnapshot())
+    End Sub
+
+    Private Sub RenderVoiceMembers(Members As IReadOnlyList(Of VoiceMemberInfo))
+        If ModNeoL.Voice.State <> VoiceConnectionState.Connected OrElse Members Is Nothing OrElse Members.Count = 0 Then
+            LabVoiceMembers.Visibility = Visibility.Collapsed
+            Return
+        End If
+        Dim SpeakingNames = Members.Where(Function(m) m.IsSpeaking).Select(Function(m) m.Name).ToList()
+        LabVoiceMembers.Text = $"频道内 {Members.Count} 人" &
+            If(SpeakingNames.Count > 0, $" · 正在说话：{String.Join("、", SpeakingNames)}", "")
+        LabVoiceMembers.Visibility = Visibility.Visible
+    End Sub
+
+    Private Async Sub BtnVoiceConnect_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnVoiceConnect.Click
+        If IsVoiceBusy Then Return
+        '已连接或重连中则断开
+        If ModNeoL.Voice.State <> VoiceConnectionState.Disconnected Then
+            ModNeoL.Voice.Disconnect()
+            LabVoiceStatus.Text = "未连接"
+            UpdateVoiceCard()
+            Return
+        End If
+        Dim Code As String = If(TextVoiceInviteCode.Visibility = Visibility.Visible AndAlso
+                                Not String.IsNullOrWhiteSpace(TextVoiceInviteCode.Text),
+                                TextVoiceInviteCode.Text.Trim(),
+                                Settings.Get(Of String)("NeoLInviteCode"))
+        If String.IsNullOrWhiteSpace(Code) Then
+            TextVoiceInviteCode.Visibility = Visibility.Visible
+            Hint("请输入邀请码后再连接语音", HintType.Red)
+            Return
+        End If
+        Code = Code.Trim()
+        Settings.Set("NeoLInviteCode", Code)
+        IsVoiceBusy = True
+        BtnVoiceConnect.IsEnabled = False
+        LabVoiceStatus.Text = "正在验证邀请码……"
+        Try
+            Dim VerifyResult As InviteVerifyResult = Await New InviteClient().VerifyAsync(Code)
+            If Not VerifyResult.Ok Then
+                LabVoiceStatus.Text = VerifyResult.ErrorMessage
+                Hint(VerifyResult.ErrorMessage, HintType.Red)
+                '保存的邀请码可能已失效，露出输入框让用户改
+                TextVoiceInviteCode.Text = Code
+                TextVoiceInviteCode.Visibility = Visibility.Visible
+                Return
+            End If
+            LabVoiceStatus.Text = $"身份已确认（{VerifyResult.Name}），正在连接语音频道……"
+            ModNeoL.Voice.Connect(VerifyResult.MumbleHost, VerifyResult.MumblePort, VerifyResult.Name)
+        Catch ex As Exception
+            Logger.Warn(ex, "连接语音异常")
+            LabVoiceStatus.Text = "语音连接异常：" & ex.Message
+            Hint("语音连接异常：" & ex.Message, HintType.Red)
+        Finally
+            IsVoiceBusy = False
+            BtnVoiceConnect.IsEnabled = True
+            UpdateVoiceCard()
+        End Try
+    End Sub
+
+    Private Sub OnVoiceStatusChanged(sender As Object, e As VoiceStatusEventArgs)
+        RunInUi(Sub()
+                    If Not String.IsNullOrWhiteSpace(e.Message) Then LabVoiceStatus.Text = e.Message
+                    UpdateVoiceCard()
+                End Sub)
+    End Sub
+
+    Private Sub OnVoiceMembersChanged(sender As Object, members As IReadOnlyList(Of VoiceMemberInfo))
+        RunInUi(Sub() RenderVoiceMembers(members))
+    End Sub
+
+    Private Sub OnVoiceSpeakingChanged(sender As Object, e As VoiceSpeakingEventArgs)
+        RunInUi(Sub() RenderVoiceMembers(ModNeoL.Voice.GetMembersSnapshot()))
+    End Sub
 
 #End Region
 

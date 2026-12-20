@@ -1,16 +1,108 @@
 <local:MyPageRight x:Class="PageLaunchRight"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
-    xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:behaviors="clr-namespace:PCL.Controls.Behaviors"
     xmlns:local="clr-namespace:PCL" PanScroll="PanBack">
     <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
         <StackPanel Name="PanMain" Margin="25,25,25,10" Grid.IsSharedSizeScope="True">
             <local:MyHint x:Name="PanHint" RelativeSetup="HintSnapshot" Theme="Blue" CanClose="True" Margin="0,0,0,15"
                           Text="快照版 PCL 包含尚未正式发布的测试功能，仅限赞助者自己使用。&#xa;请不要随意发给其他人，或是用来制作整合包哦！" />
-            <StackPanel x:Name="PanCustom">
+
+            <!-- 启动器自更新横幅：有新版本时才显示 -->
+            <local:MyCard x:Name="PanUpdateBanner" Margin="0,0,0,15" Title="启动器有新版本" Visibility="Collapsed">
+                <Grid Margin="25,38,25,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Column="0" x:Name="LabUpdateBanner" Text="森域长物修改版有新版本可用，建议更新后再启动游戏。"
+                               Foreground="{DynamicResource ColorBrush1}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,15,0" />
+                    <local:MyButton Grid.Column="1" x:Name="BtnSelfUpdate" Height="35" MinWidth="110" Padding="15,0" Text="立即更新" ColorType="Highlight" VerticalAlignment="Center" />
+                </Grid>
+            </local:MyCard>
+
+            <!-- 森域长物四卡片：顺序与组成由远端配置 cardsNew/cardsVeteran 决定，代码中重排 -->
+            <StackPanel x:Name="PanCards">
+
+                <!-- 下载卡 -->
+                <local:MyCard x:Name="CardDownload" Margin="0,0,0,15" Title="下载">
+                    <StackPanel>
+                        <!-- 展开状态：状态 + 进度 + 按钮 -->
+                        <StackPanel x:Name="PanDownloadFull" Margin="25,40,25,20">
+                            <TextBlock x:Name="LabDownloadStatus" Text="正在检查整合包状态……"
+                                       Foreground="{DynamicResource ColorBrush1}" TextWrapping="Wrap" />
+                            <Border x:Name="PanDownloadProgress" Margin="0,14,0,4" Height="6" CornerRadius="3"
+                                    Background="{StaticResource ColorBrushGray6}" ClipToBounds="True" Visibility="Collapsed">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition x:Name="ColDownloadProgressA" Width="0*" />
+                                        <ColumnDefinition x:Name="ColDownloadProgressB" Width="1*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Rectangle Grid.Column="0" RadiusX="3" RadiusY="3" Fill="{DynamicResource ColorBrush3}" />
+                                </Grid>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <local:MyButton x:Name="BtnDownload" Height="35" MinWidth="130" Padding="15,0" Text="一键下载" ColorType="Highlight" />
+                            </StackPanel>
+                        </StackPanel>
+                        <!-- 老人折叠状态：一行状态 + 检查更新 -->
+                        <Grid x:Name="PanDownloadLine" Margin="25,38,25,18" Visibility="Collapsed">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" x:Name="LabDownloadLineStatus" Text="整合包已安装"
+                                       Foreground="{DynamicResource ColorBrush1}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,15,0" />
+                            <local:MyButton Grid.Column="1" x:Name="BtnDownloadLine" Height="32" MinWidth="105" Padding="13,0" Text="检查更新" VerticalAlignment="Center" />
+                        </Grid>
+                    </StackPanel>
+                </local:MyCard>
+
+                <!-- 服务器地址卡 -->
+                <local:MyCard x:Name="CardServer" Margin="0,0,0,15" Title="服务器地址">
+                    <StackPanel Margin="25,40,25,20">
+                        <TextBlock x:Name="LabServerName" Text="森域长物" Foreground="{StaticResource ColorBrushGray2}" TextWrapping="Wrap" />
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" x:Name="LabServerAddress" Text="play.akihito.dpdns.org" FontSize="15" FontWeight="Bold"
+                                       Foreground="{DynamicResource ColorBrush2}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,15,0" />
+                            <local:MyButton Grid.Column="1" x:Name="BtnCopyServer" Height="32" MinWidth="80" Padding="13,0" Text="复制" VerticalAlignment="Center" />
+                        </Grid>
+                        <local:MyCheckBox x:Name="CheckDirectJoin" Height="24" Margin="0,14,0,0" Text="启动后直接进入服务器" Checked="True" />
+                    </StackPanel>
+                </local:MyCard>
+
+                <!-- 语音卡 -->
+                <local:MyCard x:Name="CardVoice" Margin="0,0,0,15" Title="语音频道">
+                    <StackPanel Margin="25,40,25,20">
+                        <TextBlock x:Name="LabVoiceStatus" Text="未连接" Foreground="{DynamicResource ColorBrush1}" TextWrapping="Wrap" />
+                        <TextBlock x:Name="LabVoiceMembers" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
+                                   TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
+                        <local:MyTextBox x:Name="TextVoiceInviteCode" Height="30" Margin="0,14,0,0" Visibility="Collapsed"
+                                         HintText="输入 6 位专属邀请码（如 K7QX3M）" VerticalContentAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <local:MyButton x:Name="BtnVoiceConnect" Height="35" MinWidth="130" Padding="15,0" Text="连接语音" ColorType="Highlight" />
+                        </StackPanel>
+                    </StackPanel>
+                </local:MyCard>
+
+                <!-- 公告卡 -->
+                <local:MyCard x:Name="CardAnnouncement" Margin="0,0,0,15" Title="公告">
+                    <StackPanel Margin="25,40,25,20">
+                        <TextBlock x:Name="LabAnnouncementDate" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray3}"
+                                   Margin="0,0,0,6" Visibility="Collapsed" />
+                        <TextBlock x:Name="LabAnnouncementText" Text="" Foreground="{DynamicResource ColorBrush1}"
+                                   TextWrapping="Wrap" LineHeight="20" />
+                    </StackPanel>
+                </local:MyCard>
+
             </StackPanel>
+
             <local:MyCard Margin="0,0,0,15" Title="启动日志" x:Name="PanLog">
                 <local:MyTextBox x:Name="LabLog" Margin="15,34,15,13" Padding="0,4" IsReadOnly="True" IsUndoEnabled="False"
                          AcceptsReturn="True" TextWrapping="Wrap" BorderThickness="0" HasBackground="False"
