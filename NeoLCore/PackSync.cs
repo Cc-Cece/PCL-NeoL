@@ -121,6 +121,14 @@ namespace NeoLCore
         [JsonProperty("content")]
         public string Content { get; set; } = string.Empty;
 
+        /// <summary>
+        /// 完整模板内容（可选）：目标文件缺失（或 options.txt 缺 version 字段的残缺片段）时，
+        /// 以模板为底合并 content 预置键后写入，避免游戏首次加载因字段不全重置多项为默认。
+        /// 文件已完整存在时不使用模板，merge 只改 content 给出的键。
+        /// </summary>
+        [JsonProperty("templateContent")]
+        public string TemplateContent { get; set; } = string.Empty;
+
         /// <summary>依赖的模组 id：该模组未被选中安装时跳过此配置；为空表示始终应用。</summary>
         [JsonProperty("requiresId")]
         public string RequiresId { get; set; } = string.Empty;
@@ -442,10 +450,17 @@ namespace NeoLCore
                     try
                     {
                         string finalContent;
-                        if (policy == "merge" && exists)
+                        var existingContent = exists ? File.ReadAllText(configPath, Encoding.UTF8) : null;
+                        if (policy == "merge" && !string.IsNullOrEmpty(entry.TemplateContent) &&
+                            (existingContent == null || IsIncompleteOptions(relPath, existingContent)))
                         {
-                            var existing = File.ReadAllText(configPath, Encoding.UTF8);
-                            finalContent = MergeConfigContent(existing, content);
+                            // 全新安装 options.txt 缺失（或只剩预置片段）：写完整模板并套预置键，
+                            // 否则游戏首次加载会把 lang/视距/按键等重置为默认。
+                            finalContent = MergeConfigContent(entry.TemplateContent, content);
+                        }
+                        else if (policy == "merge" && existingContent != null)
+                        {
+                            finalContent = MergeConfigContent(existingContent, content);
                         }
                         else
                         {
@@ -652,6 +667,19 @@ namespace NeoLCore
             {
                 return null;
             }
+        }
+
+        /// <summary>options.txt 缺 version 字段视为残缺片段（全新安装只写了预置键），需用完整模板重写。</summary>
+        internal static bool IsIncompleteOptions(string relPath, string existing)
+        {
+            if (!string.Equals(relPath, "options.txt", StringComparison.OrdinalIgnoreCase))
+                return false;
+            foreach (var line in NormalizeLineEndings(existing ?? string.Empty).Split('\n'))
+            {
+                if (line.StartsWith("version:", StringComparison.Ordinal))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>

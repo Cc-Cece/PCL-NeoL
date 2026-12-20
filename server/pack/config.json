@@ -27,10 +27,10 @@
     "forceUpdate": false
   },
   "launcher": {
-    "latestVersion": "1.3.3",
+    "latestVersion": "1.3.4",
     "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
     "sha256": "4b75c4be8591ed20dc4dc68555b23a46d86f55e1e363affbfcc02d332f4e85e9",
     "forceUpdate": false,
-    "changelog": "1.3.3：远程下发配置第一批（SVC按键说话左Alt、Xaero小地图、视距12光影默认关、玉简洁显示、动态光源、按键统一表），下载卡改下拉选择框，MiniHUD移入额外增强默认关，启动器语音说话键默认左Alt。"
+    "changelog": "1.3.4：修复全新安装 options 预置被游戏重置，完整模板打底（简体中文、视距12、左Alt说话）；启动器不再覆盖已有语言设置。清单2.1.2。"
   }
 }

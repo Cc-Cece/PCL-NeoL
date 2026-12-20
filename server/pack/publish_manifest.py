@@ -87,7 +87,7 @@ MODS = [
 # 内嵌进 manifest.json 随清单下发（小文件免单独托管）。策略 default 首次写入不覆盖 /
 # force 每次覆盖（服务器统一项）/ merge 只合并指定键、版本升级重推。
 CONFIGS = [
-    ("options.txt", "merge", 2, ""),
+    ("options.txt", "merge", 3, ""),
     ("config/voicechat/voicechat-client.properties", "merge", 1, "simple-voice-chat"),
     ("config/xaero/minimap/profiles/default.cfg", "merge", 1, "xaeros-minimap"),
     ("config/xaero/world-map/profiles/default.cfg", "merge", 1, "xaeros-world-map"),
@@ -104,11 +104,16 @@ def build_configs():
     out = []
     for rel, policy, version, requires in CONFIGS:
         content = (base / rel).read_text(encoding="utf-8")
-        out.append({
+        entry = {
             "path": rel, "policy": policy, "version": version,
             "requiresId": requires, "content": content,
             "sha256": hashlib.sha256(content.encode("utf-8")).hexdigest(),
-        })
+        }
+        # options.txt 全新安装需完整模板打底（片段会被游戏首次加载重置），模板随清单内嵌
+        template = base / (Path(rel).stem + "-template" + Path(rel).suffix)
+        if template.exists():
+            entry["templateContent"] = template.read_text(encoding="utf-8")
+        out.append(entry)
     return out
 
 def get_json(url):
@@ -148,7 +153,7 @@ def download_hashes(url):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pack-version", default="2.1.1")
+    ap.add_argument("--pack-version", default="2.1.2")
     ap.add_argument("--out", default=str(Path(__file__).with_name("manifest.json")))
     ap.add_argument("--configs-only", action="store_true",
                     help="只把 config-presets 嵌入现有 manifest 并升版本，不重新拉模组")
@@ -157,7 +162,7 @@ def main():
         manifest = json.loads(Path(args.out).read_text(encoding="utf-8"))
         manifest["packVersion"] = args.pack_version
         manifest["updatedAt"] = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
-        manifest["changelog"] = ("整合包 2.1.1：预置简体中文并跳过首次欢迎界面；远程下发配置第一批——SVC 按键说话左 Alt、Xaero 小地图、"
+        manifest["changelog"] = ("整合包 2.1.2：修复全新安装 options 预置被游戏重置（完整模板打底，简体中文/视距12/左Alt说话生效）；远程下发配置第一批——SVC 按键说话左 Alt、Xaero 小地图、"
             "MiniHUD 坐标光照、视距 12 与光影默认关、玉简洁显示、动态光源手持发光、按键统一表；"
             "首次写入不覆盖玩家改动，合并项版本升级才重推。")
         manifest["configs"] = build_configs()
