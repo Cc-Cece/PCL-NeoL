@@ -198,6 +198,7 @@ Public Module ModNeoLOverlay
     Private ReadOnly BrushSubText As New SolidColorBrush(Color.FromRgb(&H9F, &HB4, &HC2))
     Private ReadOnly BrushGreen As New SolidColorBrush(Color.FromRgb(&H57, &HD9, &H77))
     Private ReadOnly BrushRed As New SolidColorBrush(Color.FromRgb(&HFF, &H6B, &H6B))
+    Private ReadOnly BrushGold As New SolidColorBrush(Color.FromRgb(&HF5, &HC5, &H42))
 
     Private Const IconMic As String = "M12,2 a3,3 0 0 1 3,3 v6 a3,3 0 0 1 -6,0 V5 a3,3 0 0 1 3,-3 M5,10 a7,7 0 0 0 14,0 M12,19 v3"
     Private Const IconMode As String = "M4,10 V14 M8,7 V17 M12,4 V20 M16,7 V17 M20,10 V14"
@@ -676,6 +677,11 @@ Public Module ModNeoLOverlay
                 .Text = Member.Name, .Foreground = BrushText, .FontSize = 11,
                 .HorizontalAlignment = HorizontalAlignment.Center, .Margin = New Thickness(0, 5, 0, 0),
                 .ToolTip = Member.Name})
+            If Member.IsAdmin Then
+                Cell.Children.Add(New TextBlock With {
+                    .Text = "Root", .Foreground = BrushGold, .FontSize = 10, .FontWeight = FontWeights.Bold,
+                    .HorizontalAlignment = HorizontalAlignment.Center})
+            End If
             If Member.IsSelf Then
                 Cell.Children.Add(New TextBlock With {
                     .Text = "（我）", .Foreground = BrushGreen, .FontSize = 10,

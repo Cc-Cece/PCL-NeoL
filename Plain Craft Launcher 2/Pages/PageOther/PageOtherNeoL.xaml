@@ -70,8 +70,8 @@
                             <ColumnDefinition Width="12" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="邀请码" Foreground="{StaticResource ColorBrushGray2}" VerticalAlignment="Center" />
-                        <local:MyTextBox Grid.Column="1" x:Name="TextInviteCode" Height="30" HintText="输入 6 位专属邀请码（如 K7QX3M）" VerticalContentAlignment="Center" />
+                        <TextBlock Grid.Column="0" Text="管理员码（可选）" Foreground="{StaticResource ColorBrushGray2}" VerticalAlignment="Center" />
+                        <local:MyTextBox Grid.Column="1" x:Name="TextInviteCode" Height="30" HintText="普通成员免填直接连接；管理员填专属码显示 Root 标记" VerticalContentAlignment="Center" />
                         <local:MyButton Grid.Column="3" x:Name="BtnVoiceConnect" Height="32" MinWidth="105" Padding="14,0" Text="连接语音" ColorType="Highlight" />
                     </Grid>
 
@@ -82,7 +82,7 @@
                                 <ColumnDefinition Width="1*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" x:Name="LabVoiceStatus" Text="未连接（输入邀请码后点击连接）" Foreground="{DynamicResource ColorBrush1}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <TextBlock Grid.Column="0" x:Name="LabVoiceStatus" Text="未连接（点击连接语音，免码直连）" Foreground="{DynamicResource ColorBrush1}" VerticalAlignment="Center" TextWrapping="Wrap" />
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
                                 <Ellipse x:Name="EllSelfSpeaking" Width="10" Height="10" Fill="#FF9E9E9E" VerticalAlignment="Center" Margin="0,0,6,0" />
                                 <TextBlock x:Name="LabSelfSpeaking" Text="未发声" FontSize="12" Foreground="{StaticResource ColorBrushGray2}" VerticalAlignment="Center" />

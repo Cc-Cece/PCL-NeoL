@@ -519,11 +519,10 @@ Public Class PageLaunchRight
                 BtnVoiceConnect.Text = "断开语音"
                 BtnVoiceConnect.ColorType = MyButton.ColorState.Red
         End Select
-        '未填邀请码时显示输入框；已保存邀请码则直接用保存的连接
+        '免码直连：管理员码输入框可选填，未连接时显示
         Dim SavedCode As String = Settings.Get(Of String)("NeoLInviteCode")
-        Dim NeedInput As Boolean = String.IsNullOrWhiteSpace(SavedCode) AndAlso State = VoiceConnectionState.Disconnected
-        TextVoiceInviteCode.Visibility = NeedInput.ToVisibility
-        If NeedInput AndAlso String.IsNullOrWhiteSpace(TextVoiceInviteCode.Text) AndAlso Not String.IsNullOrWhiteSpace(SavedCode) Then
+        TextVoiceInviteCode.Visibility = (State = VoiceConnectionState.Disconnected).ToVisibility
+        If String.IsNullOrWhiteSpace(TextVoiceInviteCode.Text) AndAlso Not String.IsNullOrWhiteSpace(SavedCode) Then
             TextVoiceInviteCode.Text = SavedCode
         End If
         RenderVoiceMembers(ModNeoL.Voice.GetMembersSnapshot())
@@ -534,7 +533,7 @@ Public Class PageLaunchRight
             LabVoiceMembers.Visibility = Visibility.Collapsed
             Return
         End If
-        Dim SpeakingNames = Members.Where(Function(m) m.IsSpeaking).Select(Function(m) m.Name).ToList()
+        Dim SpeakingNames = Members.Where(Function(m) m.IsSpeaking).Select(Function(m) m.Name & If(m.IsAdmin, " · Root", "")).ToList()
         LabVoiceMembers.Text = $"频道内 {Members.Count} 人" &
             If(ModNeoL.Voice.TransmitMode = VoiceTransmitMode.PushToTalk,
                $" · 按键说话 {ModNeoLOverlay.PttKeyName}", " · 自由麦") &
@@ -552,22 +551,22 @@ Public Class PageLaunchRight
             UpdateVoiceCard()
             Return
         End If
-        Dim Code As String = If(TextVoiceInviteCode.Visibility = Visibility.Visible AndAlso
-                                Not String.IsNullOrWhiteSpace(TextVoiceInviteCode.Text),
+        '免码直连：管理员码可选填，名字取当前游戏账号名
+        Dim Code As String = If(TextVoiceInviteCode.Visibility = Visibility.Visible,
                                 TextVoiceInviteCode.Text.Trim(),
                                 Settings.Get(Of String)("NeoLInviteCode"))
-        If String.IsNullOrWhiteSpace(Code) Then
-            TextVoiceInviteCode.Visibility = Visibility.Visible
-            Hint("请输入邀请码后再连接语音", HintType.Red)
+        Code = If(Code, "").Trim()
+        Dim GameName As String = McLoginName()
+        If String.IsNullOrWhiteSpace(GameName) AndAlso String.IsNullOrEmpty(Code) Then
+            Hint("请先在启动页设置游戏账号名", HintType.Red)
             Return
         End If
-        Code = Code.Trim()
         Settings.Set("NeoLInviteCode", Code)
         IsVoiceBusy = True
         BtnVoiceConnect.IsEnabled = False
-        LabVoiceStatus.Text = "正在验证邀请码……"
+        LabVoiceStatus.Text = If(String.IsNullOrEmpty(Code), "正在连接语音……", "正在验证管理员码……")
         Try
-            Dim VerifyResult As InviteVerifyResult = Await New InviteClient().VerifyAsync(Code)
+            Dim VerifyResult As InviteVerifyResult = Await New InviteClient().VerifyAsync(Code, GameName)
             If Not VerifyResult.Ok Then
                 LabVoiceStatus.Text = VerifyResult.ErrorMessage
                 Hint(VerifyResult.ErrorMessage, HintType.Red)
@@ -576,8 +575,8 @@ Public Class PageLaunchRight
                 TextVoiceInviteCode.Visibility = Visibility.Visible
                 Return
             End If
-            LabVoiceStatus.Text = $"身份已确认（{VerifyResult.Name}），正在连接语音频道……"
-            ModNeoL.Voice.Connect(VerifyResult.MumbleHost, VerifyResult.MumblePort, VerifyResult.Name)
+            LabVoiceStatus.Text = $"身份已确认（{VerifyResult.Name}{If(VerifyResult.Admin, " · Root", "")}），正在连接语音频道……"
+            ModNeoL.Voice.Connect(VerifyResult.MumbleHost, VerifyResult.MumblePort, VerifyResult.Name, "", VerifyResult.Admin)
         Catch ex As Exception
             Logger.Warn(ex, "连接语音异常")
             LabVoiceStatus.Text = "语音连接异常：" & ex.Message

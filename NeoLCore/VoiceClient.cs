@@ -33,6 +33,7 @@ namespace NeoLCore
         public uint Id { get; set; }
         public string Name { get; set; } = string.Empty;
         public bool IsSelf { get; set; }
+        public bool IsAdmin { get; set; }
         public bool IsSpeaking { get; set; }
         public bool IsMuted { get; set; }
         public string ChannelName { get; set; } = string.Empty;
@@ -198,11 +199,13 @@ namespace NeoLCore
                     if (user == null) continue;
                     bool isSelf = localId.HasValue && user.Id == localId.Value;
                     bool speaking = isSelf ? _isLocalSpeaking : _remoteSpeakingUtc.ContainsKey(user.Id);
+                    var (cleanName, isAdmin) = ParseAdminSuffix(user.Name);
                     list.Add(new VoiceMemberInfo
                     {
                         Id = user.Id,
-                        Name = string.IsNullOrEmpty(user.Name) ? $"用户#{user.Id}" : user.Name,
+                        Name = string.IsNullOrEmpty(cleanName) ? $"用户#{user.Id}" : cleanName,
                         IsSelf = isSelf,
+                        IsAdmin = isAdmin,
                         IsSpeaking = speaking,
                         IsMuted = isSelf ? _isMuted : (user.SelfMuted || user.Muted),
                         ChannelName = user.Channel?.Name ?? string.Empty
@@ -223,7 +226,18 @@ namespace NeoLCore
         /// <summary>
         /// 连接到 Murmur 语音服务器（后台异步维护连接与断线重连）。
         /// </summary>
-        public void Connect(string host, int port, string username, string password = "")
+        /// <summary>管理员用户名后缀：验码通过才由启动器拼上，普通账号名含不了空格/括号，无法伪造。</summary>
+        public const string AdminSuffix = " [Root]";
+
+        public static (string Name, bool IsAdmin) ParseAdminSuffix(string? rawName)
+        {
+            var name = (rawName ?? string.Empty).Trim();
+            if (name.EndsWith(AdminSuffix, StringComparison.Ordinal))
+                return (name.Substring(0, name.Length - AdminSuffix.Length).Trim(), true);
+            return (name, false);
+        }
+
+        public void Connect(string host, int port, string username, string password = "", bool isAdmin = false)
         {
             if (_disposed)
             {
@@ -244,7 +258,7 @@ namespace NeoLCore
 
                 _host = host.Trim();
                 _port = port;
-                _username = username.Trim();
+                _username = username.Trim() + (isAdmin ? AdminSuffix : string.Empty);
                 _password = password ?? string.Empty;
                 _shouldStayConnected = true;
 
@@ -586,7 +600,7 @@ namespace NeoLCore
                     if (!_isLocalSpeaking)
                     {
                         _isLocalSpeaking = true;
-                        RaiseSpeaking(localUser.Id, localUser.Name ?? _username, isSelf: true, isSpeaking: true);
+                        RaiseSpeaking(localUser.Id, ParseAdminSuffix(localUser.Name ?? _username).Name, isSelf: true, isSpeaking: true);
                         PublishMembersSnapshot();
                     }
                 }
@@ -621,7 +635,7 @@ namespace NeoLCore
 
             if (localUser != null)
             {
-                RaiseSpeaking(localUser.Id, localUser.Name ?? _username, isSelf: true, isSpeaking: false);
+                RaiseSpeaking(localUser.Id, ParseAdminSuffix(localUser.Name ?? _username).Name, isSelf: true, isSpeaking: false);
                 PublishMembersSnapshot();
             }
         }
@@ -700,7 +714,7 @@ namespace NeoLCore
                     {
                         changed = true;
                         var user = proto?.Users.FirstOrDefault(u => u.Id == kv.Key);
-                        RaiseSpeaking(kv.Key, user?.Name ?? $"用户#{kv.Key}", isSelf: false, isSpeaking: false);
+                        RaiseSpeaking(kv.Key, ParseAdminSuffix(user?.Name).Name, isSelf: false, isSpeaking: false);
                     }
                 }
             }
@@ -724,7 +738,7 @@ namespace NeoLCore
 
             if (newlySpeaking)
             {
-                RaiseSpeaking(user.Id, user.Name ?? $"用户#{user.Id}", isSelf: false, isSpeaking: true);
+                RaiseSpeaking(user.Id, ParseAdminSuffix(user.Name).Name, isSelf: false, isSpeaking: true);
                 PublishMembersSnapshot();
             }
         }
@@ -734,7 +748,7 @@ namespace NeoLCore
             RemovePlayerForUser(user.Id);
             if (_remoteSpeakingUtc.TryRemove(user.Id, out _))
             {
-                RaiseSpeaking(user.Id, user.Name ?? $"用户#{user.Id}", isSelf: false, isSpeaking: false);
+                RaiseSpeaking(user.Id, ParseAdminSuffix(user.Name).Name, isSelf: false, isSpeaking: false);
             }
 
             PublishMembersSnapshot();

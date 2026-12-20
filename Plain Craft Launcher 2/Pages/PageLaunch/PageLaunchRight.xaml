@@ -96,7 +96,7 @@
                         <TextBlock x:Name="LabVoiceMembers" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
                                    TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
                         <local:MyTextBox x:Name="TextVoiceInviteCode" Height="30" Margin="0,14,0,0" Visibility="Collapsed"
-                                         HintText="输入 6 位专属邀请码（如 K7QX3M）" VerticalContentAlignment="Center" />
+                                         HintText="管理员码（可选，普通成员免填）" VerticalContentAlignment="Center" />
                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                             <local:MyButton x:Name="BtnVoiceConnect" Height="35" MinWidth="130" Padding="15,0" Text="连接语音" ColorType="Highlight" />
                         </StackPanel>

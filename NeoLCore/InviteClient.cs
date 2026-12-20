@@ -41,23 +41,25 @@ namespace NeoLCore
         }
 
         /// <summary>
-        /// 向验证服务提交邀请码，返回绑定的游戏名与 Murmur 连接参数。
+        /// 向验证服务提交连接请求：免码时只带游戏名返回普通成员；
+        /// 带管理员码时返回码绑定名与管理员标志。远端开关恢复验码模式时免码会被拒。
         /// </summary>
-        public async Task<InviteVerifyResult> VerifyAsync(string code, CancellationToken cancellationToken = default)
+        public async Task<InviteVerifyResult> VerifyAsync(string code, string name = "", CancellationToken cancellationToken = default)
         {
             var trimmed = (code ?? string.Empty).Trim();
-            if (trimmed.Length == 0)
+            var gameName = (name ?? string.Empty).Trim();
+            if (trimmed.Length == 0 && gameName.Length == 0)
             {
                 return new InviteVerifyResult
                 {
                     Ok = false,
-                    ErrorMessage = "请输入邀请码"
+                    ErrorMessage = "请先在启动器里设置游戏账号名"
                 };
             }
 
             try
             {
-                var payload = JsonConvert.SerializeObject(new { code = trimmed });
+                var payload = JsonConvert.SerializeObject(new { code = trimmed, name = gameName });
                 using var content = new StringContent(payload, Encoding.UTF8, "application/json");
                 using var response = await SharedHttpClient.PostAsync(_verifyUrl, content, cancellationToken).ConfigureAwait(false);
                 var body = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
@@ -76,10 +78,17 @@ namespace NeoLCore
                 if (!ok)
                 {
                     var serverMsg = json.Value<string>("error") ?? json.Value<string>("message");
+                    var friendly = serverMsg switch
+                    {
+                        "code_required" => "语音频道已恢复邀请码模式，请输入邀请码",
+                        "invalid_code" => "管理员码无效，请检查后重试（普通成员可清空直接连接）",
+                        "invalid_name" => "游戏账号名不合法，请改名后重试",
+                        _ => string.IsNullOrWhiteSpace(serverMsg) ? "连接语音失败" : serverMsg!
+                    };
                     return new InviteVerifyResult
                     {
                         Ok = false,
-                        ErrorMessage = string.IsNullOrWhiteSpace(serverMsg) ? "邀请码无效或已失效" : serverMsg!
+                        ErrorMessage = friendly
                     };
                 }
 
