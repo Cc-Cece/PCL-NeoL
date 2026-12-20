@@ -77,7 +77,7 @@ MODS = [
     ("entity-model-features","entity-model-features","实体模型特性 EMF","decor","",False),
     ("entitytexturefeatures","entitytexturefeatures","实体纹理特性 ETF","decor","",False),
     ("smooth-scroll","smooth-scroll","平滑滚动","decor","",False),
-    ("sodium-blur","sodium-blur","动态模糊 Sodium Blur","decor","相机动态模糊，预置默认关；想开在视频设置 Motion Blur 页调强度",False),
+    # 动态模糊 sodium-blur/MotionBlurPlus 已于清单 2.2.2 彻底移除（用户确认不要），勿加回。
     # 风景沉浸
     ("iris","iris","Iris 光影","scenery","装但默认不启用光影包",False),
     ("fism","fism","快速 Iris 阴影","scenery","",False),
@@ -123,9 +123,6 @@ CONFIGS = [
     ("config/detailarmorbar.json", "merge", 1, "detail-armor-bar"),
     ("config/fallingleaves2.json", "merge", 1, "fallingleaves"),
     ("config/presencefootsteps/userconfig.json5", "default", 1, "presence-footsteps"),
-    # sodium-blur 实为相机动态模糊（MotionBlurPlus），模组默认强度 50% 开；预置默认关。
-    # merge v1 对已装玩家也推一次（本地无已应用版本记录），之后玩家自改不覆盖。
-    ("config/motionblurplus.properties", "merge", 1, "sodium-blur"),
 ]
 
 # 光影包（完整版装、轻量版不装；默认启用按显卡分档由启动器首次同步写入）
@@ -282,7 +279,7 @@ def push_mirror(manifest):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--pack-version", default="2.2.0")
+    ap.add_argument("--pack-version", default="2.2.2")
     ap.add_argument("--out", default=str(Path(__file__).with_name("manifest.json")))
     ap.add_argument("--reuse-mods", action="store_true",
                     help="复用现有 manifest 的模组条目，只重新拉光影/资源包与配置")
