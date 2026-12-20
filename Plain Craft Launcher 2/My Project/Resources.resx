@@ -172,4 +172,19 @@
   <data name="Transformer" type="System.Resources.ResXFileRef, System.Windows.Forms">
     <value>..\Resources\transformer.jar;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </data>
+  <data name="NeoLCore" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\..\NeoLCore\bin\NeoLCore.dll;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="MumbleSharp" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\..\NeoLCore\bin\MumbleSharp.dll;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="NAudio.Core" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\..\NeoLCore\bin\NAudio.Core.dll;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="NAudio.WinMM" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\..\NeoLCore\bin\NAudio.WinMM.dll;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
+  <data name="protobuf-net" type="System.Resources.ResXFileRef, System.Windows.Forms">
+    <value>..\..\NeoLCore\bin\protobuf-net.dll;System.Byte[], mscorlib, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </data>
 </root>
