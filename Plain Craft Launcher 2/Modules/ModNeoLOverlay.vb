@@ -559,6 +559,7 @@ Public Module ModNeoLOverlay
 
         Dim Panel As New StackPanel With {.Orientation = Orientation.Horizontal, .Height = 38, .Margin = New Thickness(14, 0, 16, 0)}
         Panel.Children.Add(MakeIcon(IconMic, MicColor))
+        Panel.Children.Add(MakeModeBadge())
 
         If Speaking.Count > 0 Then
             '头像叠放最多 3 个（说话者优先，自己也在内）
@@ -602,6 +603,38 @@ Public Module ModNeoLOverlay
         Return Panel
     End Function
 
+    Private LastModeRendered As VoiceTransmitMode? = Nothing
+
+    ''' <summary>胶囊模式小角标：按键说话显示说话键（如 F8），自由麦显示「自由」；切换时弹跳反馈。不显著加宽胶囊。</summary>
+    Private Function MakeModeBadge() As Border
+        Dim IsPtt As Boolean = (ModNeoL.Voice.TransmitMode = VoiceTransmitMode.PushToTalk)
+        Dim Badge As New Border With {
+            .CornerRadius = New CornerRadius(6),
+            .Background = New SolidColorBrush(Color.FromArgb(&H33, &HFF, &HFF, &HFF)),
+            .Padding = New Thickness(5, 1, 5, 2),
+            .Margin = New Thickness(6, 0, 0, 0),
+            .VerticalAlignment = VerticalAlignment.Center,
+            .ToolTip = If(IsPtt, $"按键说话（按住 {PttKeyName}）", "自由麦（语音激活）"),
+            .Child = New TextBlock With {
+                .Text = If(IsPtt, PttKeyName, "自由"),
+                .Foreground = If(IsPtt, BrushSubText, BrushGreen),
+                .FontSize = 9, .FontWeight = FontWeights.Bold,
+                .VerticalAlignment = VerticalAlignment.Center}}
+        If LastModeRendered.HasValue AndAlso LastModeRendered.Value <> ModNeoL.Voice.TransmitMode Then
+            '模式刚切换：角标弹跳一下提示变化
+            Dim Pop As New ScaleTransform(0.6, 0.6)
+            Badge.RenderTransform = Pop
+            Badge.RenderTransformOrigin = New Point(0.5, 0.5)
+            Dim Frames As New DoubleAnimationUsingKeyFrames()
+            Frames.KeyFrames.Add(New EasingDoubleKeyFrame(1.25, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(140))))
+            Frames.KeyFrames.Add(New EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(260))))
+            Pop.BeginAnimation(ScaleTransform.ScaleXProperty, Frames)
+            Pop.BeginAnimation(ScaleTransform.ScaleYProperty, Frames)
+        End If
+        LastModeRendered = ModNeoL.Voice.TransmitMode
+        Return Badge
+    End Function
+
     Private Function BuildTools() As FrameworkElement
         Dim Panel As New StackPanel With {.Orientation = Orientation.Horizontal, .Height = 38, .Margin = New Thickness(12, 0, 12, 0)}
         Dim MuteTip As String = If(ModNeoL.Voice.IsMuted, $"取消静音（{MuteKeyName}）", $"静音（{MuteKeyName}）")
@@ -627,7 +660,9 @@ Public Module ModNeoLOverlay
         Dim Panel As New StackPanel With {.Margin = New Thickness(14, 12, 14, 8), .MinWidth = 230}
 
         Panel.Children.Add(New TextBlock With {
-            .Text = $"森域长物语音 · {Members.Count} 人在线", .Foreground = BrushSubText, .FontSize = 11,
+            .Text = $"森域长物语音 · {Members.Count} 人在线 · " &
+                If(ModNeoL.Voice.TransmitMode = VoiceTransmitMode.PushToTalk, $"按键说话 {PttKeyName}", "自由麦") &
+                If(ModNeoL.Voice.IsMuted, " · 已静音", ""), .Foreground = BrushSubText, .FontSize = 11,
             .HorizontalAlignment = HorizontalAlignment.Center, .Margin = New Thickness(0, 0, 0, 12)})
 
         Dim MemberRow As New WrapPanel With {.HorizontalAlignment = HorizontalAlignment.Center, .Margin = New Thickness(0, 0, 0, 12), .MaxWidth = 420}

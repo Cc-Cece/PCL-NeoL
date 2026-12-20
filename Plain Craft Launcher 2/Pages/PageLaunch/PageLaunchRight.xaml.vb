@@ -47,6 +47,7 @@ Public Class PageLaunchRight
         AddHandler ModNeoL.Voice.StatusChanged, AddressOf OnVoiceStatusChanged
         AddHandler ModNeoL.Voice.MembersChanged, AddressOf OnVoiceMembersChanged
         AddHandler ModNeoL.Voice.SpeakingChanged, AddressOf OnVoiceSpeakingChanged
+        AddHandler ModNeoLOverlay.VoiceUiSync, Sub() UpdateVoiceCard()
     End Sub
 
     Private Async Sub LoadRemoteConfigAsync()
@@ -465,6 +466,9 @@ Public Class PageLaunchRight
         End If
         Dim SpeakingNames = Members.Where(Function(m) m.IsSpeaking).Select(Function(m) m.Name).ToList()
         LabVoiceMembers.Text = $"频道内 {Members.Count} 人" &
+            If(ModNeoL.Voice.TransmitMode = VoiceTransmitMode.PushToTalk,
+               $" · 按键说话 {ModNeoLOverlay.PttKeyName}", " · 自由麦") &
+            If(ModNeoL.Voice.IsMuted, " · 已静音", "") &
             If(SpeakingNames.Count > 0, $" · 正在说话：{String.Join("、", SpeakingNames)}", "")
         LabVoiceMembers.Visibility = Visibility.Visible
     End Sub
