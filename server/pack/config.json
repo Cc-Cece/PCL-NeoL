@@ -29,8 +29,8 @@
   "launcher": {
     "latestVersion": "1.3.1",
     "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
-    "sha256": "e8f5d9e04eec3d303b05902d508a6aa5b7a0203c726ffe2677ce76e858e9c444",
+    "sha256": "0f0e7e941f380b0d719f3581acb79d2eea8dd20c6159b0f7109f493608ceca44",
     "forceUpdate": false,
-    "changelog": "1.3.1：修复语音悬浮窗按钮点击无反应，悬浮窗加动效（展开淡入滑动、按钮悬停放大、说话头像呼吸）。"
+    "changelog": "1.3.1：修复语音悬浮窗按钮点击无反应，悬浮窗加动效与模式小角标，成员卡名字不截断。"
   }
 }
