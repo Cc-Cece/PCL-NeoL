@@ -100,6 +100,14 @@ Public Module ModNeoLPack
         Next
     End Sub
 
+    ''' <summary>某分类已选/总数（清单未加载时返回 0/0）。</summary>
+    Public Function GroupCounts(Manifest As PackManifest, Group As String) As (Selected As Integer, Total As Integer)
+        If Manifest?.Files Is Nothing Then Return (0, 0)
+        Dim Entries = Manifest.Files.Where(
+            Function(F) F IsNot Nothing AndAlso String.Equals(F.Group, Group, StringComparison.OrdinalIgnoreCase)).ToList()
+        Return (Entries.Where(Function(F) IsSelected(F)).Count(), Entries.Count)
+    End Function
+
     Public Function GroupName(Group As String) As String
         Select Case If(Group, "").ToLowerInvariant()
             Case "scenery" : Return "风景沉浸"

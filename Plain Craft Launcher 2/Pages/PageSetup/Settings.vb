@@ -124,6 +124,8 @@ Public Class Settings
         New Setting("NeoLDirectJoin", True, Source:=Sources.Registry),
         New Setting("NeoLPackPreset", "", Source:=Sources.Registry),
         New Setting("NeoLPackCustom", "", Source:=Sources.Registry),
+        New Setting("NeoLDownloadExpanded", False, Source:=Sources.Registry),
+        New Setting("NeoLPackDirty", False, Source:=Sources.Registry),
         New Setting("NeoLOpenSourceShown", False, Source:=Sources.Registry),
         New Setting("ToolHelpChinese", True, Source:=Sources.Registry),
         New Setting("ToolDownloadThread", 63, Source:=Sources.Registry),

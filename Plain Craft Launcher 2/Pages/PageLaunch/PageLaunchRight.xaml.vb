@@ -18,6 +18,16 @@ Public Class PageLaunchRight
     Private PackManifestCache As PackManifest = Nothing
     Private IsBuildingPackOptions As Boolean = False
 
+    ''' <summary>选择已改但尚未同步（持久化，重启后仍提示应用）。</summary>
+    Private Property IsSelectionDirty As Boolean
+        Get
+            Return Settings.Get(Of Boolean)("NeoLPackDirty")
+        End Get
+        Set(value As Boolean)
+            Settings.Set("NeoLPackDirty", value)
+        End Set
+    End Property
+
     Private Sub Init() Handles Me.Loaded
         PanBack.ScrollToHome()
         PanLog.Visibility = ModeDebug.ToVisibility
@@ -193,10 +203,13 @@ Public Class PageLaunchRight
 
     Private Sub UpdateDownloadCard()
         Dim Veteran As Boolean = ModNeoL.IsVeteran()
-        '老人无更新且未在同步时折叠为一行；有更新/同步中展开
-        Dim Collapsed As Boolean = Veteran AndAlso Not HasPackUpdate AndAlso Not IsSyncing
+        '老人默认折叠为一行（点击可展开并记住）；有清单更新/选择待同步/同步中强制展开
+        Dim ForceExpand As Boolean = HasPackUpdate OrElse IsSyncing OrElse IsSelectionDirty
+        Dim Collapsed As Boolean = Veteran AndAlso Not ForceExpand AndAlso
+                                   Not Settings.Get(Of Boolean)("NeoLDownloadExpanded")
         PanDownloadFull.Visibility = (Not Collapsed).ToVisibility
         PanDownloadLine.Visibility = Collapsed.ToVisibility
+        BtnDownloadCollapse.Visibility = (Veteran AndAlso Not Collapsed AndAlso Not ForceExpand).ToVisibility
         If IsSyncing Then Return '同步中状态文字由进度回调维护
         Dim LocalVersion As String = ""
         Try
@@ -209,6 +222,10 @@ Public Class PageLaunchRight
             LabDownloadStatus.Text = "尚未安装森域长物整合包，点一键下载即可装好游戏与优化模组。"
             BtnDownload.Text = "一键下载"
             BtnDownload.ColorType = MyButton.ColorState.Highlight
+        ElseIf IsSelectionDirty Then
+            LabDownloadStatus.Text = $"选择已更改{VersionText}，点「应用更改并同步」按新选择增删模组。"
+            BtnDownload.Text = "应用更改并同步"
+            BtnDownload.ColorType = MyButton.ColorState.Highlight
         ElseIf HasPackUpdate Then
             Dim LatestText As String = If(String.IsNullOrWhiteSpace(LatestPackVersion), "", $" v{LatestPackVersion}")
             LabDownloadStatus.Text = $"整合包有新版本{LatestText}（当前{VersionText}），建议更新后再进服。"
@@ -216,15 +233,45 @@ Public Class PageLaunchRight
             BtnDownload.ColorType = MyButton.ColorState.Highlight
         Else
             LabDownloadStatus.Text = $"整合包已安装{VersionText}，可以开始游戏了。"
-            LabDownloadLineStatus.Text = $"整合包已安装{VersionText}"
             BtnDownload.Text = "检查更新"
             BtnDownload.ColorType = MyButton.ColorState.Normal
         End If
+        LabDownloadLineStatus.Text = DownloadLineText(LocalVersion)
         BtnDownload.IsEnabled = True
         BtnDownloadLine.IsEnabled = True
         UpdatePresetUi()
     End Sub
 
+
+    ''' <summary>折叠行状态：版本 + 当前预设/分类组合，末尾 › 提示可点开。</summary>
+    Private Function DownloadLineText(LocalVersion As String) As String
+        Dim VersionText As String = If(String.IsNullOrWhiteSpace(LocalVersion), "", $" v{LocalVersion}")
+        Dim PresetName As String = If(ModNeoLPack.IsCustom(), "自定义",
+                                      If(ModNeoLPack.EffectivePreset() = ModNeoLPack.PresetFull, "完整版", "轻量版"))
+        Dim Parts As New List(Of String) From {$"整合包{VersionText}", PresetName}
+        If PackManifestCache IsNot Nothing Then
+            For Each Group In New String() {"scenery", "building"}
+                Dim Counts = ModNeoLPack.GroupCounts(PackManifestCache, Group)
+                If Counts.Total > 0 Then
+                    Parts.Add($"{ModNeoLPack.GroupName(Group)}{If(Counts.Selected = Counts.Total, "开", If(Counts.Selected = 0, "关", $"{Counts.Selected}/{Counts.Total}"))}")
+                End If
+            Next
+            Dim Extra = ModNeoLPack.GroupCounts(PackManifestCache, "extra")
+            If Extra.Total > 0 Then Parts.Add($"额外增强 {Extra.Selected}/{Extra.Total}")
+        End If
+        Return String.Join(" · ", Parts) & " 已就绪 ›"
+    End Function
+
+    Private Sub PanDownloadLine_Click(sender As Object, e As MouseButtonEventArgs) Handles PanDownloadLine.MouseLeftButtonUp
+        Settings.Set("NeoLDownloadExpanded", True)
+        UpdateDownloadCard()
+    End Sub
+
+    Private Sub BtnDownloadCollapse_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnDownloadCollapse.Click
+        e.Handled = True
+        Settings.Set("NeoLDownloadExpanded", False)
+        UpdateDownloadCard()
+    End Sub
 
     ''' <summary>拉清单供自定义选项渲染（失败不影响下载卡主体）。</summary>
     Private Async Sub LoadPackManifestAsync()
@@ -232,7 +279,7 @@ Public Class PageLaunchRight
             Dim Manifest = Await New PackSync().FetchManifestAsync()
             If Manifest IsNot Nothing Then
                 PackManifestCache = Manifest
-                UpdatePresetUi()
+                UpdateDownloadCard()
                 If PanPackOptions.Visibility = Visibility.Visible Then BuildPackOptions()
             End If
         Catch ex As Exception
@@ -292,10 +339,9 @@ Public Class PageLaunchRight
         UpdatePresetUi()
         If PanPackOptions.Visibility = Visibility.Visible AndAlso PackManifestCache IsNot Nothing Then BuildPackOptions()
         If ModNeoL.IsVeteran() AndAlso Not IsSyncing Then
-            HasPackUpdate = True
+            IsSelectionDirty = True
             UpdateDownloadCard()
-            RenderCardOrder()
-            Hint("选择已保存，点「立即更新」同步增删模组", HintType.Blue)
+            Hint("选择已保存，点「应用更改并同步」增删模组", HintType.Blue)
         End If
     End Sub
 
@@ -338,7 +384,7 @@ Public Class PageLaunchRight
                 Next
             Next
             PanPackOptions.Children.Add(New TextBlock With {
-                .Text = "核心优化/功能/语音与前置定死不可关；光影装但默认不启用光影包。改动点「立即更新」后增量增删，自加模组不受影响。",
+                .Text = "核心优化/功能/语音与前置定死不可关；光影装但默认不启用光影包。改动点「应用更改并同步」后增量增删，自加模组不受影响。",
                 .FontSize = 11, .TextWrapping = TextWrapping.Wrap, .Margin = New Thickness(0, 10, 0, 0)})
         Finally
             IsBuildingPackOptions = False
@@ -361,9 +407,10 @@ Public Class PageLaunchRight
     End Sub
 
     Private Async Sub BtnDownload_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnDownload.Click, BtnDownloadLine.Click
+        e.Handled = True '折叠行上的按钮不触发整行展开
         If IsSyncing Then Return
-        '已装且无已知更新时，按钮是「检查更新」：先查，有更新才同步
-        If ModNeoL.IsVeteran() AndAlso Not HasPackUpdate Then
+        '已装、无已知更新、无待同步选择时，按钮是「检查更新」：先查，有更新才同步
+        If ModNeoL.IsVeteran() AndAlso Not HasPackUpdate AndAlso Not IsSelectionDirty Then
             BtnDownload.IsEnabled = False
             BtnDownloadLine.IsEnabled = False
             LabDownloadStatus.Text = "正在检查整合包更新……"
@@ -400,6 +447,7 @@ Public Class PageLaunchRight
             Dim Success As Boolean = Await ModNeoLInstall.SyncAllAsync(AddressOf OnSyncProgress)
             If Success Then
                 HasPackUpdate = False
+                IsSelectionDirty = False
                 Hint("森域长物整合包已就绪，可以开始游戏了", HintType.Green)
             Else
                 Hint("整合包下载未完成，请检查网络后重试", HintType.Red)
