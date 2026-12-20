@@ -29,8 +29,8 @@
   "launcher": {
     "latestVersion": "1.2.0",
     "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
-    "sha256": "",
+    "sha256": "e8582d0c457897f1581436803fd49ca13ca9f8e78a72e84e1fecd5c4a5276bfc",
     "forceUpdate": false,
-    "changelog": ""
+    "changelog": "1.2.0：新增语音悬浮窗（胶囊/悬停按钮/成员卡、说话者头像），说话键与静音键可改绑（含鼠标侧键）。"
   }
 }
