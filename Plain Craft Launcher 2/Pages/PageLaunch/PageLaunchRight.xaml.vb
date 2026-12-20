@@ -18,6 +18,7 @@ Public Class PageLaunchRight
     Private PackManifestCache As PackManifest = Nothing
     Private IsBuildingPackOptions As Boolean = False
     Private IsUpdatingPackMode As Boolean = False
+    Private IsUpdatingDownloadSource As Boolean = False
 
     ''' <summary>选择已改但尚未同步（持久化，重启后仍提示应用）。</summary>
     Private Property IsSelectionDirty As Boolean
@@ -41,9 +42,22 @@ Public Class PageLaunchRight
         IsInitializing = True
         Try
             CheckDirectJoin.Checked = Settings.Get(Of Boolean)("NeoLDirectJoin")
+            IsUpdatingDownloadSource = True
+            Try
+                ComboDownloadSource.SelectedIndex = CInt(ModNeoLPack.DownloadSource())
+            Finally
+                IsUpdatingDownloadSource = False
+            End Try
         Finally
             IsInitializing = False
         End Try
+        '森域长物固定游戏目录：注册并设为当前选中（exe 从任何位置打开都指向同一目录）
+        Try
+            ModNeoLInstall.EnsureNeoLGameFolder()
+        Catch ex As Exception
+            Logger.Warn(ex, "确保森域长物固定游戏目录失败")
+        End Try
+        InitCardFolding()
         '先用当前配置（默认值/缓存）渲染，再异步拉远端配置后刷新
         RenderAll()
         LoadRemoteConfigAsync()
@@ -88,6 +102,139 @@ Public Class PageLaunchRight
             FrmMain.PageChange(FormMain.PageType.Launch)
         End If
     End Sub
+
+
+#Region "卡片统一折叠"
+
+    '五卡统一折叠（MyCard CanSwap，与更多页同一套组件与动画）：标题行名称+状态摘要+箭头，
+    '每卡单独记住展开状态（-1 未设过），非手风琴互斥。
+    '默认：新人下载展开、老人公告展开，其余折叠；强制更新/整合包新版对应卡自动展开，优先级最高。
+    Private ReadOnly CardFoldKeys As New Dictionary(Of MyCard, String)
+    Private IsApplyingCardFold As Boolean = False
+
+    Private Sub InitCardFolding()
+        CardFoldKeys(CardAnnouncement) = "NeoLCardFoldAnnouncement"
+        CardFoldKeys(CardServer) = "NeoLCardFoldServer"
+        CardFoldKeys(CardVoice) = "NeoLCardFoldVoice"
+        CardFoldKeys(CardDownload) = "NeoLCardFoldDownload"
+        CardFoldKeys(CardUpdate) = "NeoLCardFoldUpdate"
+        For Each Card In CardFoldKeys.Keys
+            Dim Captured As MyCard = Card
+            AddHandler Captured.Swap, Sub(Sender, E) OnCardSwap(Captured)
+        Next
+        ApplyCardFoldStates()
+    End Sub
+
+    Private Function CardDefaultExpanded(Card As MyCard) As Boolean
+        If ModNeoL.IsVeteran() Then Return Card Is CardAnnouncement
+        Return Card Is CardDownload
+    End Function
+
+    Private Sub ApplyCardFoldStates()
+        IsApplyingCardFold = True
+        Try
+            For Each Pair In CardFoldKeys
+                Dim Saved As Integer = Settings.Get(Of Integer)(Pair.Value)
+                Dim Expanded As Boolean = If(Saved < 0, CardDefaultExpanded(Pair.Key), Saved > 0)
+                SetCardExpanded(Pair.Key, Expanded, animate:=False)
+            Next
+        Finally
+            IsApplyingCardFold = False
+        End Try
+        UpdateCardTitles()
+    End Sub
+
+    Private Sub SetCardExpanded(Card As MyCard, Expanded As Boolean, animate As Boolean)
+        If Card.IsSwapped = Not Expanded Then
+            UpdateCardTitles()
+            Return
+        End If
+        If animate Then
+            Card.IsSwapped = Not Expanded
+        Else
+            Dim RawUseAnimation As Boolean = Card.UseAnimation
+            Card.UseAnimation = False
+            Card.IsSwapped = Not Expanded
+            Card.TriggerForceResize()
+            RunInUi(Sub() Card.UseAnimation = RawUseAnimation, True)
+        End If
+        UpdateCardTitles()
+    End Sub
+
+    ''' <summary>自动展开（强制更新/整合包新版）：优先级高于上次折叠状态，并记为展开。</summary>
+    Private Sub AutoExpandCard(Card As MyCard)
+        Dim Key As String = Nothing
+        If CardFoldKeys.TryGetValue(Card, Key) Then Settings.Set(Key, 1)
+        SetCardExpanded(Card, True, animate:=True)
+    End Sub
+
+    Private Sub OnCardSwap(Card As MyCard)
+        If IsApplyingCardFold Then Return
+        Dim Key As String = Nothing
+        If CardFoldKeys.TryGetValue(Card, Key) Then
+            Settings.Set(Key, If(Card.IsSwapped, 0, 1))
+        End If
+        UpdateCardTitles()
+    End Sub
+
+    ''' <summary>折叠时标题行显示状态摘要，展开时只显示名称。</summary>
+    Private Sub UpdateCardTitles()
+        Try
+            Dim Announcement = RemoteConfig.Current.Announcement
+            Dim AnnouncementTitle As String = If(Announcement Is Nothing OrElse
+                String.IsNullOrWhiteSpace(Announcement.Title), "公告", Announcement.Title.Trim())
+            CardAnnouncement.Title = If(CardAnnouncement.IsSwapped,
+                If(AnnouncementTitle = "公告", "公告", $"公告 · {AnnouncementTitle}"), AnnouncementTitle)
+            CardServer.Title = If(CardServer.IsSwapped,
+                $"服务器地址 · {ServerAddressText()} · 直达{If(CheckDirectJoin.Checked, "开", "关")}", "服务器地址")
+            CardVoice.Title = If(CardVoice.IsSwapped, $"语音频道 · {VoiceSummaryText()}", "语音频道")
+            CardDownload.Title = If(CardDownload.IsSwapped, $"下载 · {DownloadSummaryText()}", "下载")
+            CardUpdate.Title = If(CardUpdate.IsSwapped, $"检查更新 · {UpdateSummaryText()}", "检查更新")
+        Catch ex As Exception
+            Logger.Warn(ex, "更新卡片折叠摘要失败")
+        End Try
+    End Sub
+
+    Private Function VoiceSummaryText() As String
+        Select Case ModNeoL.Voice.State
+            Case VoiceConnectionState.Connected
+                Dim Count As Integer = ModNeoL.Voice.GetMembersSnapshot().Count
+                Return $"已连接 · 在线 {Count} 人"
+            Case VoiceConnectionState.Connecting, VoiceConnectionState.Reconnecting
+                Return "连接中"
+            Case Else
+                Return "未连接"
+        End Select
+    End Function
+
+    Private Function DownloadSummaryText() As String
+        Dim LocalVersion As String = ""
+        Try
+            LocalVersion = ModNeoLInstall.GetLocalPackVersion()
+        Catch
+        End Try
+        If String.IsNullOrWhiteSpace(LocalVersion) Then Return "尚未安装"
+        Dim PresetName As String = If(ModNeoLPack.IsCustom(), "自定义",
+            If(ModNeoLPack.EffectivePreset() = ModNeoLPack.PresetFull, "完整版", "轻量版"))
+        Dim State As String = If(IsSyncing, "同步中",
+            If(HasPackUpdate, $"有新版 v{LatestPackVersion}",
+            If(IsSelectionDirty, "选择待同步", "已就绪")))
+        Return $"整合包 v{LocalVersion} · {PresetName} · {State}"
+    End Function
+
+    Private Function UpdateSummaryText() As String
+        Try
+            If NeoLHasLauncherUpdate() Then
+                Dim Cfg = RemoteConfig.Current.Launcher
+                Return $"当前 v{NeoLBuildVersion} · 新版 v{Cfg?.LatestVersion}" &
+                       If(Cfg IsNot Nothing AndAlso Cfg.ForceUpdate, "（强制更新）", "")
+            End If
+        Catch
+        End Try
+        Return $"当前 v{NeoLBuildVersion} · 已是最新"
+    End Function
+
+#End Region
 
 #Region "卡片渲染"
 
@@ -193,6 +340,8 @@ Public Class PageLaunchRight
             BtnCheckUpdate.Text = "检查更新"
             BtnCheckUpdate.ColorType = MyButton.ColorState.Highlight
         End If
+        UpdateCardTitles()
+        If HasUpdate AndAlso Cfg IsNot Nothing AndAlso Cfg.ForceUpdate Then AutoExpandCard(CardUpdate)
     End Sub
 
     Private Async Sub BtnCheckUpdate_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnCheckUpdate.Click
@@ -216,10 +365,10 @@ Public Class PageLaunchRight
     Private Sub UpdateAnnouncementCard()
         Dim Announcement = RemoteConfig.Current.Announcement
         If Announcement Is Nothing Then Return
-        CardAnnouncement.Title = If(String.IsNullOrWhiteSpace(Announcement.Title), "公告", Announcement.Title)
         LabAnnouncementDate.Text = If(Announcement.[Date], "")
         LabAnnouncementDate.Visibility = (Not String.IsNullOrWhiteSpace(Announcement.[Date])).ToVisibility
         LabAnnouncementText.Text = If(Announcement.Text, "")
+        UpdateCardTitles()
     End Sub
 
     Private Sub UpdateServerCard()
@@ -227,6 +376,7 @@ Public Class PageLaunchRight
         If Server Is Nothing Then Return
         LabServerName.Text = If(String.IsNullOrWhiteSpace(Server.Name), "森域长物", Server.Name)
         LabServerAddress.Text = ServerAddressText()
+        UpdateCardTitles()
     End Sub
 
     Private Function ServerAddressText() As String
@@ -243,6 +393,7 @@ Public Class PageLaunchRight
     Private Sub CheckDirectJoin_Change(sender As Object, user As Boolean) Handles CheckDirectJoin.Change
         If IsInitializing Then Return
         Settings.Set("NeoLDirectJoin", CheckDirectJoin.Checked)
+        UpdateCardTitles()
     End Sub
 
 #End Region
@@ -251,14 +402,15 @@ Public Class PageLaunchRight
 
     Private Sub UpdateDownloadCard()
         Dim Veteran As Boolean = ModNeoL.IsVeteran()
-        '老人默认折叠为一行（点击可展开并记住）；有清单更新/选择待同步/同步中强制展开
-        Dim ForceExpand As Boolean = HasPackUpdate OrElse IsSyncing OrElse IsSelectionDirty
-        Dim Collapsed As Boolean = Veteran AndAlso Not ForceExpand AndAlso
-                                   Not Settings.Get(Of Boolean)("NeoLDownloadExpanded")
-        PanDownloadFull.Visibility = (Not Collapsed).ToVisibility
-        PanDownloadLine.Visibility = Collapsed.ToVisibility
-        BtnDownloadCollapse.Visibility = (Veteran AndAlso Not Collapsed AndAlso Not ForceExpand).ToVisibility
-        If IsSyncing Then Return '同步中状态文字由进度回调维护
+        Try
+            LabGameFolder.Text = ModNeoLInstall.GetNeoLGameFolder()
+        Catch ex As Exception
+            Logger.Warn(ex, "读取森域长物安装位置失败")
+        End Try
+        If IsSyncing Then
+            UpdateCardTitles()
+            Return '同步中状态文字由进度回调维护
+        End If
         Dim LocalVersion As String = ""
         Try
             LocalVersion = ModNeoLInstall.GetLocalPackVersion()
@@ -284,41 +436,27 @@ Public Class PageLaunchRight
             BtnDownload.Text = "检查更新"
             BtnDownload.ColorType = MyButton.ColorState.Normal
         End If
-        LabDownloadLineStatus.Text = DownloadLineText(LocalVersion)
         BtnDownload.IsEnabled = True
-        BtnDownloadLine.IsEnabled = True
         UpdatePresetUi()
+        UpdateCardTitles()
     End Sub
 
 
-    ''' <summary>折叠行状态：版本 + 当前预设/分类组合，末尾 › 提示可点开。</summary>
-    Private Function DownloadLineText(LocalVersion As String) As String
-        Dim VersionText As String = If(String.IsNullOrWhiteSpace(LocalVersion), "", $" v{LocalVersion}")
-        Dim PresetName As String = If(ModNeoLPack.IsCustom(), "自定义",
-                                      If(ModNeoLPack.EffectivePreset() = ModNeoLPack.PresetFull, "完整版", "轻量版"))
-        Dim Parts As New List(Of String) From {$"整合包{VersionText}", PresetName}
-        If PackManifestCache IsNot Nothing Then
-            For Each Group In New String() {"scenery", "building"}
-                Dim Counts = ModNeoLPack.GroupCounts(PackManifestCache, Group)
-                If Counts.Total > 0 Then
-                    Parts.Add($"{ModNeoLPack.GroupName(Group)}{If(Counts.Selected = Counts.Total, "开", If(Counts.Selected = 0, "关", $"{Counts.Selected}/{Counts.Total}"))}")
-                End If
-            Next
-            Dim Extra = ModNeoLPack.GroupCounts(PackManifestCache, "extra")
-            If Extra.Total > 0 Then Parts.Add($"额外增强 {Extra.Selected}/{Extra.Total}")
-        End If
-        Return String.Join(" · ", Parts) & " 已就绪 ›"
-    End Function
-
-    Private Sub PanDownloadLine_Click(sender As Object, e As MouseButtonEventArgs) Handles PanDownloadLine.MouseLeftButtonUp
-        Settings.Set("NeoLDownloadExpanded", True)
-        UpdateDownloadCard()
-    End Sub
-
-    Private Sub BtnDownloadCollapse_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnDownloadCollapse.Click
+    ''' <summary>更改固定安装位置：选文件夹后记住并切换注册，旧目录保留不删，需重新同步到新位置。</summary>
+    Private Sub BtnChangeGameFolder_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnChangeGameFolder.Click
         e.Handled = True
-        Settings.Set("NeoLDownloadExpanded", False)
-        UpdateDownloadCard()
+        Try
+            Dim Selected As String = Dialogs.SelectFolder("选择森域长物安装位置（将在其下建 .minecraft 游戏目录）", False).FirstOrDefault()
+            If String.IsNullOrWhiteSpace(Selected) Then Return
+            ModNeoLInstall.SetNeoLGameFolder(Selected)
+            IsSelectionDirty = False
+            UpdateDownloadCard()
+            RenderCardOrder()
+            Hint($"安装位置已更改为 {ModNeoLInstall.GetNeoLGameFolder()}，点一键下载同步到新位置（旧目录保留未删）", HintType.Blue)
+        Catch ex As Exception
+            Logger.Warn(ex, "更改森域长物安装位置失败")
+            Hint("更改安装位置失败：" & ex.Message, HintType.Red)
+        End Try
     End Sub
 
     ''' <summary>拉清单供自定义选项渲染（失败不影响下载卡主体）。</summary>
@@ -384,6 +522,18 @@ Public Class PageLaunchRight
                 Return
         End Select
         OnPackSelectionChanged()
+    End Sub
+
+
+    ''' <summary>下载源下拉：自动推荐测速选最快；手动选记住、不被测速覆盖，失败仍自动切其他源。</summary>
+    Private Sub ComboDownloadSource_SelectionChanged(sender As Object, e As SelectionChangedEventArgs) Handles ComboDownloadSource.SelectionChanged
+        If IsUpdatingDownloadSource OrElse IsInitializing Then Return
+        Dim Source As PackDownloadSource = CType(Math.Max(0, Math.Min(3, ComboDownloadSource.SelectedIndex)), PackDownloadSource)
+        ModNeoLPack.SetDownloadSource(Source)
+        Hint(If(Source = PackDownloadSource.Auto,
+                "下载源已设为自动推荐，同步时测速选最快",
+                $"下载源已设为{PackDownloadSources.DisplayName(PackDownloadSources.KindOf(Source))}，失败自动切换其他源"),
+             HintType.Blue)
     End Sub
 
     Private Sub BtnRestorePreset_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnRestorePreset.Click
@@ -479,6 +629,7 @@ Public Class PageLaunchRight
             Dim Info = Await ModNeoLInstall.CheckPackUpdateAsync()
             HasPackUpdate = Info IsNot Nothing AndAlso Info.HasUpdate
             LatestPackVersion = If(Info?.LatestVersion, "")
+            If HasPackUpdate Then AutoExpandCard(CardDownload)
             UpdateDownloadCard()
             RenderCardOrder()
         Catch ex As Exception
@@ -486,15 +637,13 @@ Public Class PageLaunchRight
         End Try
     End Sub
 
-    Private Async Sub BtnDownload_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnDownload.Click, BtnDownloadLine.Click
+    Private Async Sub BtnDownload_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnDownload.Click
         e.Handled = True '折叠行上的按钮不触发整行展开
         If IsSyncing Then Return
         '已装、无已知更新、无待同步选择时，按钮是「检查更新」：先查，有更新才同步
         If ModNeoL.IsVeteran() AndAlso Not HasPackUpdate AndAlso Not IsSelectionDirty Then
             BtnDownload.IsEnabled = False
-            BtnDownloadLine.IsEnabled = False
             LabDownloadStatus.Text = "正在检查整合包更新……"
-            LabDownloadLineStatus.Text = "正在检查整合包更新……"
             Try
                 Dim Info = Await ModNeoLInstall.CheckPackUpdateAsync()
                 HasPackUpdate = Info IsNot Nothing AndAlso Info.HasUpdate
@@ -516,9 +665,9 @@ Public Class PageLaunchRight
     Private Async Sub SyncPackAsync()
         If IsSyncing Then Return
         IsSyncing = True
-        UpdateDownloadCard() '展开下载卡
+        AutoExpandCard(CardDownload)
+        UpdateDownloadCard()
         BtnDownload.IsEnabled = False
-        BtnDownloadLine.IsEnabled = False
         BtnDownload.Text = "下载中……"
         PanDownloadProgress.Visibility = Visibility.Visible
         SetDownloadProgress(-1)
@@ -578,6 +727,7 @@ Public Class PageLaunchRight
                 BtnVoiceConnect.ColorType = MyButton.ColorState.Red
         End Select
         RenderVoiceMembers(ModNeoL.Voice.GetMembersSnapshot())
+        UpdateCardTitles()
     End Sub
 
     Private Sub RenderVoiceMembers(Members As IReadOnlyList(Of VoiceMemberInfo))

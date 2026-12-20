@@ -93,6 +93,136 @@ namespace NeoLCore
 
         [JsonProperty("note")]
         public string Note { get; set; } = string.Empty;
+
+        /// <summary>三条下载路径：official（Modrinth 官方 CDN）/ mcim（MCIM 国内镜像）/
+        /// neol（森域长物镜像·阿里云）。旧清单无此字段时由启动器按规则推导。</summary>
+        [JsonProperty("urls")]
+        public Dictionary<string, string>? Urls { get; set; }
+    }
+
+    /// <summary>整合包下载源偏好：Auto 测速选最快，手动选则固定优先该源（失败仍自动切其他源）。</summary>
+    public enum PackDownloadSource
+    {
+        Auto = 0,
+        Official = 1,
+        Mcim = 2,
+        Neol = 3
+    }
+
+    /// <summary>一条待下载文件的批量下载请求（下载到 TempPath，校验通过后由同步器移入 FinalPath）。</summary>
+    public sealed class PackDownloadRequest
+    {
+        public string RelativePath { get; set; } = string.Empty;
+        public string TempPath { get; set; } = string.Empty;
+        public string FinalPath { get; set; } = string.Empty;
+        /// <summary>按优先顺序排列的下载地址（第一条优先，失败切下一条）。</summary>
+        public List<string> Urls { get; set; } = new List<string>();
+        public string Sha256 { get; set; } = string.Empty;
+        public long Size { get; set; }
+    }
+
+    /// <summary>
+    /// 批量下载委托：由启动器注入 PCL 下载引擎实现（多线程并发、断点续传、失败重试、进度）。
+    /// 实现方把每个请求下载到 TempPath 即可，成败由同步器逐个校验 sha256 判定；
+    /// 未下载成功的文件同步器会自动重试/逐个兜底。progress(0~1, 状态文字)。
+    /// </summary>
+    public delegate Task PackDownloadBatchHandler(
+        IReadOnlyList<PackDownloadRequest> requests,
+        Action<double, string>? progress,
+        CancellationToken cancellationToken);
+
+    /// <summary>下载源路径推导与排序（清单 urls 优先，缺失时按规则推导）。</summary>
+    public static class PackDownloadSources
+    {
+        public const string Official = "official";
+        public const string Mcim = "mcim";
+        public const string Neol = "neol";
+
+        /// <summary>无测速/无手动时的默认顺序：自家镜像（国内 200Mbps）优先。</summary>
+        public static readonly string[] DefaultOrder = { Neol, Mcim, Official };
+
+        public static string DisplayName(string kind) => kind switch
+        {
+            Official => "Modrinth 官方",
+            Mcim => "MCIM 国内镜像",
+            Neol => "森域长物镜像（阿里云）",
+            _ => kind
+        };
+
+        public static string KindOf(PackDownloadSource source) => source switch
+        {
+            PackDownloadSource.Official => Official,
+            PackDownloadSource.Mcim => Mcim,
+            PackDownloadSource.Neol => Neol,
+            _ => string.Empty
+        };
+
+        public static PackDownloadSource Parse(string? text) => (text ?? string.Empty).Trim().ToLowerInvariant() switch
+        {
+            Official => PackDownloadSource.Official,
+            Mcim => PackDownloadSource.Mcim,
+            Neol => PackDownloadSource.Neol,
+            _ => PackDownloadSource.Auto
+        };
+
+        /// <summary>某文件的三条路径（kind -> url），只含推导得出的。</summary>
+        public static Dictionary<string, string> DeriveUrls(PackFileEntry entry, string manifestUrl)
+        {
+            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (entry == null) return result;
+            string? FromManifest(string kind)
+                => entry.Urls != null && entry.Urls.TryGetValue(kind, out var u) && !string.IsNullOrWhiteSpace(u)
+                    ? u.Trim() : null;
+
+            var official = FromManifest(Official) ?? (string.IsNullOrWhiteSpace(entry.Url) ? null : entry.Url.Trim());
+            if (official != null) result[Official] = official;
+
+            var mcim = FromManifest(Mcim);
+            if (mcim == null && official != null &&
+                Uri.TryCreate(official, UriKind.Absolute, out var officialUri) &&
+                string.Equals(officialUri.Host, "cdn.modrinth.com", StringComparison.OrdinalIgnoreCase))
+            {
+                // MCIM 镜像与 Modrinth CDN 同路径换域名
+                mcim = "https://mod.mcimirror.top" + officialUri.PathAndQuery;
+            }
+            if (mcim != null) result[Mcim] = mcim;
+
+            var neol = FromManifest(Neol);
+            if (neol == null && !string.IsNullOrWhiteSpace(entry.Sha256) &&
+                Uri.TryCreate(manifestUrl, UriKind.Absolute, out var manifestUri))
+            {
+                var fileName = Path.GetFileName((entry.Path ?? string.Empty).Replace('\\', '/'));
+                if (fileName.Length > 0)
+                {
+                    var baseUrl = manifestUri.GetLeftPart(UriPartial.Authority) +
+                                  manifestUri.AbsolutePath.Substring(0, manifestUri.AbsolutePath.LastIndexOf('/') + 1);
+                    neol = baseUrl + "files/" + entry.Sha256.Trim().ToLowerInvariant() + "/" +
+                           Uri.EscapeDataString(fileName);
+                }
+            }
+            if (neol != null) result[Neol] = neol;
+            return result;
+        }
+
+        /// <summary>按偏好/测速排名排出该文件的地址顺序（去重）。手动源排第一，其余按默认顺序兜底。</summary>
+        public static List<string> OrderUrls(PackFileEntry entry, string manifestUrl,
+            PackDownloadSource preference, IReadOnlyList<string>? autoRanking)
+        {
+            var urls = DeriveUrls(entry, manifestUrl);
+            IEnumerable<string> kinds;
+            var manualKind = KindOf(preference);
+            if (manualKind.Length > 0)
+                kinds = new[] { manualKind }.Concat(DefaultOrder);
+            else if (autoRanking != null && autoRanking.Count > 0)
+                kinds = autoRanking.Concat(DefaultOrder);
+            else
+                kinds = DefaultOrder;
+            var ordered = new List<string>();
+            foreach (var kind in kinds)
+                if (urls.TryGetValue(kind, out var url) && !ordered.Contains(url))
+                    ordered.Add(url);
+            return ordered;
+        }
     }
 
     public sealed class PackConfigEntry
@@ -210,6 +340,12 @@ namespace NeoLCore
         private const int ManifestTimeoutSeconds = 10;
 
         private readonly string _manifestUrl;
+
+        /// <summary>下载源偏好（默认自动测速；手动选记住后由调用方注入，不被测速覆盖）。</summary>
+        public PackDownloadSource SourcePreference { get; set; } = PackDownloadSource.Auto;
+
+        /// <summary>PCL 下载引擎批量下载委托；为空时用内置下载器逐个下载（三路径自动切换）。</summary>
+        public PackDownloadBatchHandler? BatchDownloadHandler { get; set; }
 
         public event EventHandler<PackSyncProgressEventArgs>? ProgressChanged;
         public event EventHandler<string>? StatusChanged;
@@ -383,7 +519,9 @@ namespace NeoLCore
                     {
                         RelativePath = NormalizeRelativePath(f.Path),
                         Url = f.Url.Trim(),
-                        Sha256 = (f.Sha256 ?? string.Empty).Trim().ToLowerInvariant()
+                        Sha256 = (f.Sha256 ?? string.Empty).Trim().ToLowerInvariant(),
+                        Size = f.Size,
+                        Entry = f
                     });
                 }
 
@@ -410,6 +548,8 @@ namespace NeoLCore
 
                 ReportProgress(0, total, string.Empty, $"开始同步整合包 v{manifest.PackVersion}（共 {total} 项）...");
 
+                // 第一遍：哈希核对，筛出真正需要下载的文件（已是最新直接跳过）
+                var toDownload = new List<SyncTarget>();
                 for (int i = 0; i < items.Count; i++)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -419,10 +559,9 @@ namespace NeoLCore
                         result.FailedFiles.Add($"{item.RelativePath}（非法路径）");
                         continue;
                     }
-
+                    item.LocalPath = localPath;
                     currentManifestPaths.Add(item.RelativePath);
 
-                    // 检查本地文件是否已与清单哈希一致
                     if (File.Exists(localPath) && !string.IsNullOrEmpty(item.Sha256))
                     {
                         var existingHash = await Task.Run(() => ComputeFileSha256(localPath), cancellationToken).ConfigureAwait(false);
@@ -430,27 +569,83 @@ namespace NeoLCore
                         {
                             result.SkippedCount++;
                             newManaged[item.RelativePath] = item.Sha256;
-                            ReportProgress(i + 1, total, item.RelativePath, $"已是最新：{item.RelativePath}");
+                            ReportProgress(result.SkippedCount, total, item.RelativePath, $"已是最新：{item.RelativePath}");
                             continue;
                         }
                     }
+                    toDownload.Add(item);
+                }
 
-                    // 下载并校验（失败自动重试，始终保留旧版文件）
-                    ReportProgress(i, total, item.RelativePath, $"正在下载 ({i + 1}/{total})：{item.RelativePath}");
-                    var downloadedHash = await DownloadAndVerifyAsync(item.Url, localPath, item.Sha256, cancellationToken).ConfigureAwait(false);
-                    if (downloadedHash != null)
+                // 第二遍：批量下载（PCL 下载引擎多线程并发；三条路径按偏好/测速排序，失败自动切下一条）
+                if (toDownload.Count > 0)
+                {
+                    IReadOnlyList<string>? autoRanking = null;
+                    if (SourcePreference == PackDownloadSource.Auto)
+                        autoRanking = await RankDownloadSourcesAsync(toDownload, cancellationToken).ConfigureAwait(false);
+                    foreach (var item in toDownload)
                     {
-                        result.DownloadedCount++;
-                        newManaged[item.RelativePath] = downloadedHash;
-                        ReportProgress(i + 1, total, item.RelativePath, $"已更新：{item.RelativePath}");
+                        item.Urls = item.Entry != null
+                            ? PackDownloadSources.OrderUrls(item.Entry, _manifestUrl, SourcePreference, autoRanking)
+                            : new List<string> { item.Url };
+                        if (item.Urls.Count == 0) item.Urls.Add(item.Url);
                     }
-                    else
+
+                    var doneBefore = result.SkippedCount;
+                    var remaining = new List<SyncTarget>(toDownload);
+                    if (BatchDownloadHandler != null)
                     {
-                        result.FailedFiles.Add(item.RelativePath);
-                        // 失败时保留旧受管哈希记录，避免后续误删或丢失状态
-                        if (localState.ManagedFiles.TryGetValue(item.RelativePath, out var oldHash))
-                            newManaged[item.RelativePath] = oldHash;
-                        ReportProgress(i + 1, total, item.RelativePath, $"下载失败（已保留旧版）：{item.RelativePath}");
+                        // 引擎整批下载；单文件失败会中断整批，故剩余文件再整批重试一轮
+                        for (int round = 0; round < 2 && remaining.Count > 0; round++)
+                        {
+                            cancellationToken.ThrowIfCancellationRequested();
+                            var requests = remaining.Select(item => new PackDownloadRequest
+                            {
+                                RelativePath = item.RelativePath,
+                                TempPath = item.LocalPath + ".neoltmp",
+                                FinalPath = item.LocalPath,
+                                Urls = item.Urls,
+                                Sha256 = item.Sha256,
+                                Size = item.Size
+                            }).ToList();
+                            foreach (var request in requests) TryDeleteFile(request.TempPath);
+                            ReportProgress(doneBefore, total, string.Empty,
+                                $"正在下载 {remaining.Count} 个文件（{SourcePreferenceText(autoRanking)}）...");
+                            try
+                            {
+                                await BatchDownloadHandler(requests, (ratio, text) =>
+                                {
+                                    var completed = doneBefore + (int)Math.Round(Math.Max(0, Math.Min(1, ratio)) * toDownload.Count);
+                                    ReportProgress(completed, total, string.Empty, text);
+                                }, cancellationToken).ConfigureAwait(false);
+                            }
+                            catch (OperationCanceledException) { throw; }
+                            catch (Exception ex)
+                            {
+                                ReportStatus($"批量下载中断（{ex.Message}），剩余文件逐个重试");
+                            }
+                            remaining = await VerifyAndInstallAsync(remaining, result, newManaged, localState, cancellationToken).ConfigureAwait(false);
+                        }
+                    }
+                    // 兜底：引擎未覆盖/失败的文件逐个下载（三路径依次尝试）
+                    foreach (var item in remaining)
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        ReportProgress(doneBefore + result.DownloadedCount, total, item.RelativePath,
+                            $"正在下载：{item.RelativePath}");
+                        var downloadedHash = await DownloadAndVerifyAsync(item.Urls, item.LocalPath, item.Sha256, cancellationToken).ConfigureAwait(false);
+                        if (downloadedHash != null)
+                        {
+                            result.DownloadedCount++;
+                            newManaged[item.RelativePath] = downloadedHash;
+                        }
+                        else
+                        {
+                            result.FailedFiles.Add(item.RelativePath);
+                            if (localState.ManagedFiles.TryGetValue(item.RelativePath, out var oldHash))
+                                newManaged[item.RelativePath] = oldHash;
+                            ReportProgress(doneBefore + result.DownloadedCount, total, item.RelativePath,
+                                $"下载失败（已保留旧版）：{item.RelativePath}");
+                        }
                     }
                 }
 
@@ -756,76 +951,208 @@ namespace NeoLCore
             return optionsText;
         }
 
-        private async Task<string?> DownloadAndVerifyAsync(string url, string targetPath, string expectedSha256, CancellationToken cancellationToken)
+        private string SourcePreferenceText(IReadOnlyList<string>? autoRanking)
+        {
+            var manualKind = PackDownloadSources.KindOf(SourcePreference);
+            if (manualKind.Length > 0)
+                return $"下载源：{PackDownloadSources.DisplayName(manualKind)}（手动）";
+            if (autoRanking != null && autoRanking.Count > 0)
+                return $"下载源：{PackDownloadSources.DisplayName(autoRanking[0])}（自动测速）";
+            return "下载源：自动";
+        }
+
+        /// <summary>
+        /// 自动测速：对三条路径各取一个样本文件下前 256KB 计时，按吞吐排序（失败垫底）。
+        /// 只影响顺序，任一路径失败都会自动切下一条。测速失败返回默认顺序。
+        /// </summary>
+        private async Task<IReadOnlyList<string>> RankDownloadSourcesAsync(
+            List<SyncTarget> toDownload, CancellationToken cancellationToken)
+        {
+            try
+            {
+                // 样本：体积适中（0.5~8MB）里最大的，太小测不准、太大浪费流量
+                var sample = toDownload.Where(t => t.Entry != null && t.Size >= 512 * 1024 && t.Size <= 8 * 1024 * 1024)
+                                       .OrderByDescending(t => t.Size).FirstOrDefault()
+                             ?? toDownload.FirstOrDefault(t => t.Entry != null);
+                if (sample?.Entry == null) return PackDownloadSources.DefaultOrder;
+                var urls = PackDownloadSources.DeriveUrls(sample.Entry, _manifestUrl);
+                if (urls.Count <= 1) return PackDownloadSources.DefaultOrder;
+
+                ReportStatus("正在测速选择最快下载源...");
+                var probes = urls.Select(async pair =>
+                {
+                    var score = await ProbeSourceAsync(pair.Value, cancellationToken).ConfigureAwait(false);
+                    return (Kind: pair.Key, Score: score);
+                }).ToList();
+                var results = await Task.WhenAll(probes).ConfigureAwait(false);
+                var ranking = results.OrderByDescending(r => r.Score).Select(r => r.Kind).ToList();
+                var best = results.OrderByDescending(r => r.Score).First();
+                if (best.Score > 0)
+                    ReportStatus($"下载源测速完成：{PackDownloadSources.DisplayName(best.Kind)}最快" +
+                                 $"（约 {best.Score / 1048576.0:0.#} MB/s），失败自动切换其他源");
+                else
+                    ReportStatus("下载源测速无响应，按默认顺序下载，失败自动切换其他源");
+                return ranking;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch
+            {
+                return PackDownloadSources.DefaultOrder;
+            }
+        }
+
+        /// <summary>下载前 256KB 计吞吐（字节/秒）；失败/超时返回 0。</summary>
+        private static async Task<double> ProbeSourceAsync(string url, CancellationToken cancellationToken)
+        {
+            const int probeBytes = 256 * 1024;
+            try
+            {
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(8));
+                using var request = new HttpRequestMessage(HttpMethod.Get, url);
+                request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, probeBytes - 1);
+                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+                using var response = await SharedHttpClient.SendAsync(request,
+                    HttpCompletionOption.ResponseHeadersRead, timeoutCts.Token).ConfigureAwait(false);
+                if (!response.IsSuccessStatusCode) return 0;
+                using var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                var buffer = new byte[81920];
+                long read = 0;
+                while (read < probeBytes)
+                {
+                    var count = await stream.ReadAsync(buffer, 0,
+                        (int)Math.Min(buffer.Length, probeBytes - read), timeoutCts.Token).ConfigureAwait(false);
+                    if (count <= 0) break;
+                    read += count;
+                }
+                stopwatch.Stop();
+                if (read < 32 * 1024) return 0; //读到太少视为不可用（如错误页）
+                return read / Math.Max(0.05, stopwatch.Elapsed.TotalSeconds);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                return 0;
+            }
+            catch
+            {
+                return 0;
+            }
+        }
+
+        /// <summary>校验批量下载到 .neoltmp 的文件，合格的移入正式路径；返回仍未完成的目标。</summary>
+        private async Task<List<SyncTarget>> VerifyAndInstallAsync(List<SyncTarget> targets,
+            PackSyncResult result, Dictionary<string, string> newManaged, PackLocalState localState,
+            CancellationToken cancellationToken)
+        {
+            var remaining = new List<SyncTarget>();
+            foreach (var item in targets)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var tempPath = item.LocalPath + ".neoltmp";
+                string? hash = null;
+                if (File.Exists(tempPath))
+                {
+                    hash = await Task.Run(() => ComputeFileSha256(tempPath), cancellationToken).ConfigureAwait(false);
+                    if (!string.IsNullOrEmpty(item.Sha256) &&
+                        !string.Equals(hash, item.Sha256, StringComparison.OrdinalIgnoreCase))
+                        hash = null;
+                }
+                if (hash != null && InstallTempFile(tempPath, item.LocalPath))
+                {
+                    result.DownloadedCount++;
+                    newManaged[item.RelativePath] = hash;
+                }
+                else
+                {
+                    TryDeleteFile(tempPath);
+                    remaining.Add(item);
+                }
+            }
+            return remaining;
+        }
+
+        /// <summary>把临时文件移入正式路径：先备份旧版，移动失败回滚旧版。成功返回 true。</summary>
+        private static bool InstallTempFile(string tempPath, string targetPath)
         {
             var parentDir = Path.GetDirectoryName(targetPath);
             if (!string.IsNullOrEmpty(parentDir))
                 Directory.CreateDirectory(parentDir);
-
-            var tempPath = targetPath + ".neoltmp";
             var backupPath = targetPath + ".neolbak";
-
-            for (int attempt = 0; attempt <= MaxDownloadRetries; attempt++)
+            TryDeleteFile(backupPath);
+            var hadOldFile = File.Exists(targetPath);
+            if (hadOldFile)
+                File.Move(targetPath, backupPath);
+            try
             {
-                try
-                {
-                    TryDeleteFile(tempPath);
-
-                    using var response = await SharedHttpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-                    if (!response.IsSuccessStatusCode)
-                        continue;
-
-                    using (var remoteStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
-                    using (var fileStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
-                    {
-                        await remoteStream.CopyToAsync(fileStream, 81920, cancellationToken).ConfigureAwait(false);
-                    }
-
-                    var actualHash = await Task.Run(() => ComputeFileSha256(tempPath), cancellationToken).ConfigureAwait(false);
-                    if (!string.IsNullOrEmpty(expectedSha256) &&
-                        !string.Equals(actualHash, expectedSha256, StringComparison.OrdinalIgnoreCase))
-                    {
-                        TryDeleteFile(tempPath);
-                        continue;
-                    }
-
-                    // 替换目标文件：先备份旧版，移动新文件，失败则回滚旧版
+                File.Move(tempPath, targetPath);
+                if (hadOldFile)
                     TryDeleteFile(backupPath);
-                    var hadOldFile = File.Exists(targetPath);
-                    if (hadOldFile)
-                    {
-                        File.Move(targetPath, backupPath);
-                    }
+                return true;
+            }
+            catch
+            {
+                if (hadOldFile && File.Exists(backupPath) && !File.Exists(targetPath))
+                {
+                    try { File.Move(backupPath, targetPath); } catch { }
+                }
+                TryDeleteFile(tempPath);
+                return false;
+            }
+        }
 
+        /// <summary>逐个下载兜底：三条路径依次尝试，每条重试一次，校验 sha256 后移入。</summary>
+        private async Task<string?> DownloadAndVerifyAsync(IReadOnlyList<string> urls, string targetPath,
+            string expectedSha256, CancellationToken cancellationToken)
+        {
+            var parentDir = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(parentDir))
+                Directory.CreateDirectory(parentDir);
+            var tempPath = targetPath + ".neoltmp";
+
+            foreach (var url in urls)
+            {
+                for (int attempt = 0; attempt <= MaxDownloadRetries; attempt++)
+                {
                     try
                     {
-                        File.Move(tempPath, targetPath);
-                        if (hadOldFile)
-                            TryDeleteFile(backupPath);
-                        return actualHash;
-                    }
-                    catch
-                    {
-                        if (hadOldFile && File.Exists(backupPath) && !File.Exists(targetPath))
+                        TryDeleteFile(tempPath);
+                        using var response = await SharedHttpClient.GetAsync(url,
+                            HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                        if (!response.IsSuccessStatusCode)
+                            break; //该路径不可用，换下一条
+
+                        using (var remoteStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+                        using (var fileStream = new FileStream(tempPath, FileMode.Create, FileAccess.Write,
+                                   FileShare.None, 81920, useAsync: true))
                         {
-                            try { File.Move(backupPath, targetPath); } catch { }
+                            await remoteStream.CopyToAsync(fileStream, 81920, cancellationToken).ConfigureAwait(false);
                         }
+
+                        var actualHash = await Task.Run(() => ComputeFileSha256(tempPath), cancellationToken).ConfigureAwait(false);
+                        if (!string.IsNullOrEmpty(expectedSha256) &&
+                            !string.Equals(actualHash, expectedSha256, StringComparison.OrdinalIgnoreCase))
+                        {
+                            TryDeleteFile(tempPath);
+                            break; //内容不对（镜像未同步等），换下一条路径
+                        }
+
+                        if (InstallTempFile(tempPath, targetPath))
+                            return actualHash;
+                        return null;
+                    }
+                    catch (OperationCanceledException)
+                    {
                         TryDeleteFile(tempPath);
                         throw;
                     }
-                }
-                catch (OperationCanceledException)
-                {
-                    TryDeleteFile(tempPath);
-                    throw;
-                }
-                catch
-                {
-                    TryDeleteFile(tempPath);
-                    if (attempt < MaxDownloadRetries)
+                    catch
                     {
-                        try { await Task.Delay(500 * (attempt + 1), cancellationToken).ConfigureAwait(false); }
-                        catch (OperationCanceledException) { throw; }
+                        TryDeleteFile(tempPath);
+                        if (attempt < MaxDownloadRetries)
+                        {
+                            try { await Task.Delay(500 * (attempt + 1), cancellationToken).ConfigureAwait(false); }
+                            catch (OperationCanceledException) { throw; }
+                        }
                     }
                 }
             }
@@ -1104,6 +1431,10 @@ namespace NeoLCore
             public string RelativePath { get; set; } = string.Empty;
             public string Url { get; set; } = string.Empty;
             public string Sha256 { get; set; } = string.Empty;
+            public long Size { get; set; }
+            public PackFileEntry? Entry { get; set; }
+            public string LocalPath { get; set; } = string.Empty;
+            public List<string> Urls { get; set; } = new List<string>();
         }
     }
 }

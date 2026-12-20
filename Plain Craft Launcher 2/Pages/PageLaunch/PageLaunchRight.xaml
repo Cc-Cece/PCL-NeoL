@@ -27,7 +27,7 @@
             <StackPanel x:Name="PanCards">
 
                 <!-- 下载卡 -->
-                <local:MyCard x:Name="CardDownload" Margin="0,0,0,15" Title="下载">
+                <local:MyCard x:Name="CardDownload" Margin="0,0,0,15" CanSwap="True" Title="下载">
                     <StackPanel>
                         <!-- 展开状态：状态 + 进度 + 按钮 -->
                         <StackPanel x:Name="PanDownloadFull" Margin="25,40,25,20">
@@ -50,28 +50,36 @@
                             </local:MyComboBox>
                             <TextBlock x:Name="LabPackPreset" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
                                        TextWrapping="Wrap" Margin="0,8,0,0" />
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <TextBlock Text="下载源" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
+                                           VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <local:MyComboBox x:Name="ComboDownloadSource" Height="32" Width="300" HorizontalAlignment="Left">
+                                    <local:MyComboBoxItem Content="自动推荐（测速选最快）" />
+                                    <local:MyComboBoxItem Content="Modrinth 官方" />
+                                    <local:MyComboBoxItem Content="MCIM 国内镜像" />
+                                    <local:MyComboBoxItem Content="森域长物镜像（阿里云）" />
+                                </local:MyComboBox>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                <TextBlock Text="安装位置" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
+                                           VerticalAlignment="Center" Margin="0,0,10,0" />
+                                <TextBlock x:Name="LabGameFolder" Text="" FontSize="12"
+                                           Foreground="{DynamicResource ColorBrush1}" VerticalAlignment="Center"
+                                           TextWrapping="Wrap" MaxWidth="330" />
+                                <local:MyButton x:Name="BtnChangeGameFolder" Height="28" MinWidth="80" Padding="10,0"
+                                                Margin="10,0,0,0" Text="更改位置" VerticalAlignment="Center" />
+                            </StackPanel>
                             <StackPanel x:Name="PanPackOptions" Margin="0,6,0,0" Visibility="Collapsed" />
                             <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                                 <local:MyButton x:Name="BtnDownload" Height="35" MinWidth="130" Padding="15,0" Text="一键下载" ColorType="Highlight" />
                                 <local:MyButton x:Name="BtnRestorePreset" Height="35" MinWidth="105" Padding="13,0" Margin="10,0,0,0" Text="恢复预设" Visibility="Collapsed" />
-                                <local:MyButton x:Name="BtnDownloadCollapse" Height="35" MinWidth="80" Padding="13,0" Margin="10,0,0,0" Text="收起" Visibility="Collapsed" />
                             </StackPanel>
                         </StackPanel>
-                        <!-- 老人折叠状态：一行状态 + 检查更新 -->
-                        <Grid x:Name="PanDownloadLine" Margin="25,38,25,18" Visibility="Collapsed" Cursor="Hand" ToolTip="点击展开预设与自定义选项" Background="Transparent">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="1*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" x:Name="LabDownloadLineStatus" Text="整合包已安装"
-                                       Foreground="{DynamicResource ColorBrush1}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,15,0" />
-                            <local:MyButton Grid.Column="1" x:Name="BtnDownloadLine" Height="32" MinWidth="105" Padding="13,0" Text="检查更新" VerticalAlignment="Center" />
-                        </Grid>
                     </StackPanel>
                 </local:MyCard>
 
                 <!-- 服务器地址卡 -->
-                <local:MyCard x:Name="CardServer" Margin="0,0,0,15" Title="服务器地址">
+                <local:MyCard x:Name="CardServer" Margin="0,0,0,15" CanSwap="True" Title="服务器地址">
                     <StackPanel Margin="25,40,25,20">
                         <TextBlock x:Name="LabServerName" Text="森域长物" Foreground="{StaticResource ColorBrushGray2}" TextWrapping="Wrap" />
                         <Grid Margin="0,8,0,0">
@@ -88,7 +96,7 @@
                 </local:MyCard>
 
                 <!-- 语音卡 -->
-                <local:MyCard x:Name="CardVoice" Margin="0,0,0,15" Title="语音频道">
+                <local:MyCard x:Name="CardVoice" Margin="0,0,0,15" CanSwap="True" Title="语音频道">
                     <StackPanel Margin="25,40,25,20">
                         <TextBlock x:Name="LabVoiceStatus" Text="未连接" Foreground="{DynamicResource ColorBrush1}" TextWrapping="Wrap" />
                         <TextBlock x:Name="LabVoiceMembers" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
@@ -100,7 +108,7 @@
                 </local:MyCard>
 
                 <!-- 公告卡 -->
-                <local:MyCard x:Name="CardAnnouncement" Margin="0,0,0,15" Title="公告">
+                <local:MyCard x:Name="CardAnnouncement" Margin="0,0,0,15" CanSwap="True" Title="公告">
                     <StackPanel Margin="25,40,25,20">
                         <TextBlock x:Name="LabAnnouncementDate" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray3}"
                                    Margin="0,0,0,6" Visibility="Collapsed" />
@@ -112,7 +120,7 @@
             </StackPanel>
 
             <!-- 检查更新小卡：固定在卡片区最下面，不参与新人/老人排序 -->
-            <local:MyCard x:Name="CardUpdate" Margin="0,0,0,15" Title="检查更新">
+            <local:MyCard x:Name="CardUpdate" Margin="0,0,0,15" CanSwap="True" Title="检查更新">
                 <StackPanel Margin="25,40,25,20">
                     <TextBlock x:Name="LabUpdateStatus" Text="当前版本" Foreground="{DynamicResource ColorBrush1}" TextWrapping="Wrap" />
                     <TextBlock x:Name="LabUpdateChangelog" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"

@@ -8,11 +8,24 @@ extra 默认全关逐个勾。逐个核实 26.3 Fabric 正式版；无正式版�
 允许 beta 并在 note 标注。直链 Modrinth CDN，sha256 本地计算、sha512 与
 Modrinth 公布值交叉核对。
 """
-import argparse, hashlib, json, sys, urllib.parse, urllib.request
+import argparse, hashlib, json, os, subprocess, sys, urllib.parse, urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 GAME_VERSION, LOADER = "26.3", "fabric"
+# 三条下载路径：Modrinth 官方 CDN / MCIM 国内镜像（同路径换域名）/ 森域长物镜像（阿里云 8707 files/）
+MCIM_HOST = "mod.mcimirror.top"
+NEOL_MIRROR_BASE = "http://47.122.127.164:8707/files/"
+ALIYUN_SSH = ["ssh", "-o", "UserKnownHostsFile=/home/hatch/.ssh/known_hosts",
+              "-o", "StrictHostKeyChecking=yes", "-o", "IdentitiesOnly=yes",
+              "-i", "/home/hatch/.ssh/id_ed25519", "admin@47.122.127.164"]
+
+def make_urls(official_url, sha256, filename):
+    """每文件三条路径：official / mcim（同路径换域名）/ neol（阿里云镜像，按 sha256 分目录不可变）。"""
+    parsed = urllib.parse.urlparse(official_url)
+    mcim = urllib.parse.urlunparse(parsed._replace(scheme="https", netloc=MCIM_HOST))
+    neol = NEOL_MIRROR_BASE + sha256 + "/" + urllib.parse.quote(filename)
+    return {"official": official_url, "mcim": mcim, "neol": neol}
 UA = {"User-Agent": "neol-pack-publisher/2.0 (NeoL modpack manifest)"}
 
 # (stem, slug, 中文名, group, note, allow_beta)
@@ -194,6 +207,76 @@ def download_hashes(url):
             h256.update(chunk); h512.update(chunk); size += len(chunk)
     return h256.hexdigest(), h512.hexdigest(), size
 
+
+REMOTE_MIRROR_SCRIPT = r"""
+import hashlib, json, os, shutil, sys, urllib.request
+manifest = json.load(sys.stdin)
+base = "/home/admin/neol-pack/files"
+os.makedirs(base, exist_ok=True)
+keep = set()
+ok = skip = fail = 0
+for f in manifest["files"]:
+    sha = f["sha256"]
+    filename = f["path"].rsplit("/", 1)[-1]
+    keep.add(sha)
+    dest_dir = os.path.join(base, sha)
+    dest = os.path.join(dest_dir, filename)
+    if os.path.isfile(dest):
+        h = hashlib.sha256(open(dest, "rb").read()).hexdigest()
+        if h == sha:
+            skip += 1
+            continue
+    os.makedirs(dest_dir, exist_ok=True)
+    tmp = dest + ".tmp"
+    done = False
+    for url in (f["urls"]["official"], f["urls"]["mcim"]):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "neol-pack-mirror/1.0"})
+            h = hashlib.sha256()
+            with urllib.request.urlopen(req, timeout=300) as r, open(tmp, "wb") as out:
+                while True:
+                    chunk = r.read(1 << 20)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+                    out.write(chunk)
+            if h.hexdigest() == sha:
+                os.replace(tmp, dest)
+                done = True
+                break
+            print("HASH MISMATCH", filename, url, flush=True)
+        except Exception as e:
+            print("FAIL", filename, url, e, flush=True)
+    if done:
+        ok += 1
+        print("OK", filename, f["size"], flush=True)
+    else:
+        fail += 1
+        if os.path.exists(tmp):
+            os.remove(tmp)
+# 清理清单已不引用的旧镜像目录
+pruned = 0
+for name in os.listdir(base):
+    if name not in keep:
+        shutil.rmtree(os.path.join(base, name), ignore_errors=True)
+        pruned += 1
+print(f"MIRROR DONE ok={ok} skip={skip} fail={fail} pruned={pruned}")
+sys.exit(1 if fail else 0)
+"""
+
+def push_mirror(manifest):
+    """阿里云服务器本地把全部文件下载一份到 neol-pack/files/<sha256>/，校验后供 neol 路径下载。"""
+    env = {k: v for k, v in os.environ.items()
+           if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+    import base64
+    payload = json.dumps({"files": manifest["files"]})
+    script_b64 = base64.b64encode(REMOTE_MIRROR_SCRIPT.encode()).decode()
+    remote_cmd = (f"echo {script_b64} | base64 -d > /tmp/neol_mirror_sync.py"
+                  " && python3 /tmp/neol_mirror_sync.py")
+    proc = subprocess.run(ALIYUN_SSH + [remote_cmd], input=payload, text=True, env=env)
+    return proc.returncode
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--pack-version", default="2.2.0")
@@ -202,7 +285,22 @@ def main():
                     help="复用现有 manifest 的模组条目，只重新拉光影/资源包与配置")
     ap.add_argument("--configs-only", action="store_true",
                     help="只把 config-presets 嵌入现有 manifest 并升版本，不重新拉模组")
+    ap.add_argument("--add-urls", action="store_true",
+                    help="只给现有 manifest 每文件补三条下载路径（official/mcim/neol），不重新拉模组、不升版本")
+    ap.add_argument("--push-mirror", action="store_true",
+                    help="把清单全部文件同步一份到阿里云 neol-pack/files/ 镜像（服务器本地下载+sha256 校验+清理过期）")
     args = ap.parse_args()
+    if args.add_urls:
+        manifest = json.loads(Path(args.out).read_text(encoding="utf-8"))
+        for f in manifest["files"]:
+            filename = f["path"].rsplit("/", 1)[-1]
+            f["urls"] = make_urls(f["url"], f["sha256"], filename)
+        manifest["updatedAt"] = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
+        Path(args.out).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Wrote {args.out}: {len(manifest['files'])} files with official/mcim/neol urls, packVersion={manifest['packVersion']} unchanged")
+        if args.push_mirror:
+            return push_mirror(manifest)
+        return 0
     if args.configs_only:
         manifest = json.loads(Path(args.out).read_text(encoding="utf-8"))
         manifest["packVersion"] = args.pack_version
@@ -237,6 +335,7 @@ def main():
             "presetLite": group == "core",
             "note": note,
             "path": f"mods/{stem}.jar", "url": f["url"],
+            "urls": make_urls(f["url"], sha256, f"{stem}.jar"),
             "sha256": sha256, "sha512": sha512, "size": size, "category": "mod",
             "modrinth": {"project": slug, "version": version["version_number"],
                          "versionId": version["id"], "filename": f["filename"]},
@@ -265,6 +364,7 @@ def main():
                 "presetFull": True, "presetLite": False,
                 "note": note,
                 "path": f"{folder}/{f['filename']}", "url": f["url"],
+                "urls": make_urls(f["url"], sha256, f["filename"]),
                 "sha256": sha256, "sha512": sha512, "size": size, "category": category,
                 "modrinth": {"project": slug, "version": version["version_number"],
                              "versionId": version["id"], "filename": f["filename"]},
@@ -273,7 +373,7 @@ def main():
     manifest = {
         "packVersion": args.pack_version,
         "updatedAt": now.isoformat(timespec="seconds"),
-        "changelog": "整合包 2.2.0：分类重构（一级模组/光影包/资源包/配置预置，二级功能分类，三级逐个勾选）；新增 5 个光影包（完整版首次同步按显卡分档默认启用，检测不到显卡不启用）与 6 个资源包（默认启用）；远程配置第二批 12 份。轻量版只装核心模组。",
+        "changelog": "整合包 2.2.0：分类重构（一级模组/光影包/资源包/配置预置，二级功能分类，三级逐个勾选）；新增 5 个光影包（完整版首次同步按显卡分档默认启用，检测不到显卡不启用）与 6 个资源包（默认启用）；远程配置第二批 12 份。轻量版只装核心模组。下载走 PCL 下载引擎，三条路径（Modrinth 官方/MCIM 镜像/森域长物镜像）自动测速选最快、失败自动切换，下载卡可手动选源。",
         "minecraft": GAME_VERSION,
         "loader": {"type": "fabric", "version": loader_version},
         "server": {"name": "森域长物", "address": "play.akihito.dpdns.org"},
@@ -283,6 +383,8 @@ def main():
     full = sum(f["size"] for f in files if f["presetFull"]); lite = sum(f["size"] for f in files if f["presetLite"])
     print(f"\nWrote {args.out}: {len(files)} files, {len(excluded)} excluded {excluded}")
     print(f"完整版 {full/1048576:.1f}MB / 轻量版 {lite/1048576:.1f}MB / 全部含额外 {sum(f['size'] for f in files)/1048576:.1f}MB")
+    if args.push_mirror:
+        return push_mirror(manifest)
     return 0
 
 if __name__ == "__main__":

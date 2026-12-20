@@ -198,6 +198,16 @@ Public Module ModNeoLPack
         Return $"{Bytes} B"
     End Function
 
+    ''' <summary>下载源偏好：auto 自动测速 / official Modrinth 官方 / mcim MCIM 镜像 / neol 森域长物镜像（阿里云）。手动选记住，不被测速覆盖。</summary>
+    Public Function DownloadSource() As PackDownloadSource
+        Return PackDownloadSources.Parse(Settings.Get(Of String)("NeoLDownloadSource"))
+    End Function
+
+    Public Sub SetDownloadSource(Source As PackDownloadSource)
+        Dim Value As String = PackDownloadSources.KindOf(Source)
+        Settings.Set("NeoLDownloadSource", If(Value = "", "auto", Value))
+    End Sub
+
     ''' <summary>当前选择的总下载体积。</summary>
     Public Function SelectedSize(Manifest As PackManifest) As Long
         If Manifest?.Files Is Nothing Then Return 0

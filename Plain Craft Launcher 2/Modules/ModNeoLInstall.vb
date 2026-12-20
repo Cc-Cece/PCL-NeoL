@@ -22,9 +22,109 @@ Public Module ModNeoLInstall
 
 #Region "基础信息"
 
-    ''' <summary>森域长物实例文件夹（以 \ 结尾）。</summary>
+    ''' <summary>
+    ''' 森域长物固定游戏目录（独立完整 .minecraft 根目录，以 \ 结尾）。
+    ''' 首次选定后记入启动器配置（注册表），exe 从任何位置打开都指向同一目录；
+    ''' 默认非系统盘（如 D:\森域长物\.minecraft），无 D 盘按剩余空间选其他非系统固定盘，
+    ''' 只有系统盘才退回用户目录。旧位置（exe 同目录 .minecraft）数据直接忽略、不删除。
+    ''' </summary>
+    Public Function GetNeoLGameFolder() As String
+        Dim Saved As String = Settings.Get(Of String)("NeoLGameFolder")
+        If Not String.IsNullOrWhiteSpace(Saved) Then
+            Dim Normalized As String = PathUtils.AddSlashSuffix(PathUtils.ForCompare(Saved.Trim()))
+            Try
+                Dim Root As String = Path.GetPathRoot(Normalized)
+                If Root <> "" AndAlso Directory.Exists(Root) Then Return Normalized
+            Catch ex As Exception
+                Logger.Warn(ex, "已保存的森域长物游戏目录不可用，重新选择")
+            End Try
+        End If
+        Dim Chosen As String = ChooseDefaultGameFolder()
+        Settings.Set("NeoLGameFolder", Chosen)
+        Logger.Info($"森域长物固定游戏目录选定：{Chosen}")
+        Return Chosen
+    End Function
+
+    Private Function ChooseDefaultGameFolder() As String
+        Try
+            Dim SystemRoot As String = Path.GetPathRoot(Environment.SystemDirectory)
+            Dim Candidates As New List(Of DriveInfo)
+            For Each Drive In DriveInfo.GetDrives()
+                Try
+                    If Drive.DriveType = DriveType.Fixed AndAlso Drive.IsReady AndAlso
+                       Not String.Equals(Drive.RootDirectory.FullName, SystemRoot, StringComparison.OrdinalIgnoreCase) Then
+                        Candidates.Add(Drive)
+                    End If
+                Catch
+                End Try
+            Next
+            Dim Preferred = Candidates.FirstOrDefault(
+                Function(D) String.Equals(D.RootDirectory.FullName, "D:\", StringComparison.OrdinalIgnoreCase))
+            If Preferred Is Nothing Then
+                Preferred = Candidates.OrderByDescending(Function(D) D.AvailableFreeSpace).FirstOrDefault()
+            End If
+            If Preferred IsNot Nothing Then
+                Return Preferred.RootDirectory.FullName & "森域长物\.minecraft\"
+            End If
+        Catch ex As Exception
+            Logger.Warn(ex, "选择非系统盘失败，森域长物目录退回用户目录")
+        End Try
+        Return Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) & "\森域长物\.minecraft\"
+    End Function
+
+    ''' <summary>手动更改固定游戏目录（下载卡「更改位置」）：记住新位置并注册切换；旧目录保留不删。</summary>
+    Public Sub SetNeoLGameFolder(Folder As String)
+        Dim Normalized As String = PathUtils.AddSlashSuffix(PathUtils.ForCompare(Folder.Trim()))
+        '用户选的若不是 .minecraft 结尾，在其下建 .minecraft 作为根目录
+        If Not Normalized.TrimEnd("\"c).EndsWith(".minecraft", StringComparison.OrdinalIgnoreCase) Then
+            Normalized &= ".minecraft\"
+        End If
+        Settings.Set("NeoLGameFolder", Normalized)
+        Logger.Info($"森域长物固定游戏目录更改为：{Normalized}")
+        EnsureNeoLGameFolder()
+    End Sub
+
+    ''' <summary>
+    ''' 确保固定目录就绪：建目录、注册为 PCL 游戏目录（LaunchFolders 名称「森域长物」）、
+    ''' 设为当前选中文件夹；实例已装则设为当前选中版本。只动森域长物目录，
+    ''' 不动朋友原 PCL 其他版本/目录（仅切换当前选中文件夹，可随时在 PCL 里切回）。
+    ''' </summary>
+    Public Function EnsureNeoLGameFolder() As String
+        Dim Folder As String = GetNeoLGameFolder()
+        Try
+            DirectoryUtils.Create(Folder & "versions\")
+            McFolderLauncherProfilesJsonCreate(Folder)
+            '注册到 PCL 游戏目录列表（名称>路径|...），已有同路径则不重复
+            Dim Entries As New List(Of String)(
+                Settings.Get(Of String)("LaunchFolders").Split("|"c, True).Where(Function(E) E <> ""))
+            Dim Registered As Boolean = Entries.Any(
+                Function(E) E.Contains(">") AndAlso PathUtils.IsSame(E.AfterFirst(">"), Folder))
+            If Not Registered Then
+                Entries.Add("森域长物>" & Folder)
+                Settings.Set("LaunchFolders", Entries.Join("|"c))
+                Logger.Info($"已注册森域长物游戏目录到 PCL：{Folder}")
+            End If
+            If Not McFolderList.Any(Function(F) PathUtils.IsSame(F.Location, Folder)) Then
+                McFolderList.Add(New McFolder With {.Name = "森域长物", .Location = Folder, .Type = McFolder.Types.Custom})
+            End If
+            McFolderSelected = Folder
+            '实例已装则设为当前选中版本
+            Dim InstanceFolder As String = GetNeoLInstanceFolder()
+            If FileUtils.Exists(InstanceFolder & NeoLInstanceName & ".json") Then
+                Dim Instance As McInstance = New McInstance(InstanceFolder).Load()
+                If Instance IsNot Nothing AndAlso Instance.State <> McInstance.McInstanceState.Error Then
+                    McInstanceSelected = Instance
+                End If
+            End If
+        Catch ex As Exception
+            Logger.Warn(ex, "确保森域长物固定游戏目录失败")
+        End Try
+        Return Folder
+    End Function
+
+    ''' <summary>森域长物实例文件夹（以 \ 结尾），位于固定游戏目录下。</summary>
     Public Function GetNeoLInstanceFolder() As String
-        Return McFolderSelected & "versions\" & NeoLInstanceName & "\"
+        Return GetNeoLGameFolder() & "versions\" & NeoLInstanceName & "\"
     End Function
 
     ''' <summary>当前选中的是否为森域长物实例。</summary>
@@ -226,6 +326,7 @@ Public Module ModNeoLInstall
                 Return False
             End If
 
+            EnsureNeoLGameFolder()
             Dim McVersion As String = If(String.IsNullOrWhiteSpace(Manifest.Minecraft), DefaultMinecraftVersion, Manifest.Minecraft.Trim())
             Dim FabricVersion As String = If(Manifest.Loader Is Nothing OrElse String.IsNullOrWhiteSpace(Manifest.Loader.Version),
                                              DefaultFabricVersion, Manifest.Loader.Version.Trim())
@@ -309,6 +410,8 @@ Public Module ModNeoLInstall
             AddHandler Syncer.StatusChanged,
                 Sub(Sender, Message) ReportProgress(Progress, Message, -1)
             ModNeoLPack.MigrateCustomForNewContent(Manifest)
+            Syncer.SourcePreference = ModNeoLPack.DownloadSource()
+            Syncer.BatchDownloadHandler = CreatePackBatchDownloadHandler()
             Dim Result As PackSyncResult = Await Syncer.SyncAsync(GameDir, ModNeoLPack.GetSelectedIds(Manifest),
                 GetGpuNames(), ModNeoLPack.EffectivePreset() = ModNeoLPack.PresetFull)
             If Not Result.Success Then
@@ -408,6 +511,44 @@ Public Module ModNeoLInstall
         If Loader.State = LoadState.Finished Then Return True
         ReportProgress(Progress, "修改安装失败：" & If(Loader.Error?.Message, "未知错误"), -1)
         Return False
+    End Function
+
+
+    ''' <summary>
+    ''' 整合包批量下载：调用 PCL 下载引擎（LoaderDownload，多线程并发、断点续传、
+    ''' 失败重试、进度），每文件三条路径按序作下载源，引擎内自动切换；
+    ''' 下载到 .neoltmp，成败由 PackSync 逐个校验 sha256 后移入，失败文件其自动重试/兜底。
+    ''' </summary>
+    Private Function CreatePackBatchDownloadHandler() As PackDownloadBatchHandler
+        Return Async Function(Requests, Progress, Ct) As Task
+                   Dim Files As New List(Of NetFile)
+                   For Each Request In Requests
+                       Dim Checker As New FileChecker With {
+                           .ActualSize = If(Request.Size > 0, Request.Size, -1),
+                           .Hash = If(String.IsNullOrWhiteSpace(Request.Sha256), Nothing, Request.Sha256)}
+                       Files.Add(New NetFile(Request.Urls, Request.TempPath, Checker))
+                   Next
+                   Dim Loader As New LoaderDownload("森域长物整合包下载", Files)
+                   Logger.Info($"森域长物整合包批量下载开始：{Files.Count} 个文件（PCL 下载引擎）")
+                   Loader.Start()
+                   While Loader.State = LoadState.Loading OrElse Loader.State = LoadState.Waiting
+                       If Ct.IsCancellationRequested Then
+                           Loader.Cancel()
+                           Exit While
+                       End If
+                       If Progress IsNot Nothing Then
+                           Try
+                               Progress.Invoke(Math.Max(0, Math.Min(1, Loader.Progress)),
+                                               $"正在下载整合包文件（{Math.Round(Loader.Progress * 100)}%）...")
+                           Catch ex As Exception
+                               Logger.Warn(ex, "整合包下载进度回调失败")
+                           End Try
+                       End If
+                       Await Task.Delay(250)
+                   End While
+                   Logger.Info($"森域长物整合包批量下载结束：状态 {Loader.State}" &
+                               If(Loader.Error Is Nothing, "", "，错误 " & Loader.Error.Message))
+               End Function
     End Function
 
     Private Async Function WaitLoaderAsync(Loader As LoaderBase, Progress As Action(Of String, Double),

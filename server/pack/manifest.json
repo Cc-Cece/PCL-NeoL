@@ -1,6 +1,6 @@
 {
   "packVersion": "2.2.0",
-  "updatedAt": "2026-12-20T17:30:08+08:00",
+  "updatedAt": "2026-12-20T17:45:23+08:00",
   "changelog": "整合包 2.2.0：分类重构（一级模组/光影包/资源包/配置预置，二级功能分类，三级逐个勾选）；新增 5 个光影包（完整版首次同步按显卡分档默认启用，检测不到显卡不启用）与 6 个资源包（默认启用）；远程配置第二批 12 份。轻量版只装核心模组。",
   "minecraft": "26.3",
   "loader": {
@@ -30,6 +30,11 @@
         "version": "mc26.3-0.9.4-fabric",
         "versionId": "WpLMZKBh",
         "filename": "sodium-fabric-0.9.4+mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/eaabe835d00c45d27fecdaeb41f4a1d8b2152882619f8732b0f4a8c79667462f/sodium.jar"
       }
     },
     {
@@ -50,6 +55,11 @@
         "version": "mc26.3-0.26.6-fabric",
         "versionId": "W9og9eYF",
         "filename": "lithium-fabric-0.26.6+mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/W9og9eYF/lithium-fabric-0.26.6%2Bmc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/gvQqBUqZ/versions/W9og9eYF/lithium-fabric-0.26.6%2Bmc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/1105ac94bed633f32e5d79de00139dd2425dca322ba6da74550aceaa889695af/lithium.jar"
       }
     },
     {
@@ -70,6 +80,11 @@
         "version": "1.12.3",
         "versionId": "GhNW7PQ9",
         "filename": "entityculling-fabric-1.12.3-mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/NNAgCjsB/versions/GhNW7PQ9/entityculling-fabric-1.12.3-mc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/NNAgCjsB/versions/GhNW7PQ9/entityculling-fabric-1.12.3-mc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/dc282418f8204027b2b5e9ff803b392e45e8739c864c2928260708c731c5808f/entityculling.jar"
       }
     },
     {
@@ -90,6 +105,11 @@
         "version": "9.0.0-fabric",
         "versionId": "d5ddUdiB",
         "filename": "ferritecore-9.0.0-fabric.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+        "mcim": "https://mod.mcimirror.top/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+        "neol": "http://47.122.127.164:8707/files/213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22/ferritecore.jar"
       }
     },
     {
@@ -110,6 +130,11 @@
         "version": "0.3.2",
         "versionId": "UugdIYJw",
         "filename": "krypton-0.3.2.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/fQEb0iXm/versions/UugdIYJw/krypton-0.3.2.jar",
+        "mcim": "https://mod.mcimirror.top/data/fQEb0iXm/versions/UugdIYJw/krypton-0.3.2.jar",
+        "neol": "http://47.122.127.164:8707/files/0b4a648b9c2f048247f849712aff58b2bac5b27b60c0072bb6bf493ad8b79fef/krypton.jar"
       }
     },
     {
@@ -130,6 +155,11 @@
         "version": "1.17.2+26.3-fabric",
         "versionId": "T5V2fmpY",
         "filename": "ImmediatelyFast-Fabric-1.17.2+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/5ZwdcRci/versions/T5V2fmpY/ImmediatelyFast-Fabric-1.17.2%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/5ZwdcRci/versions/T5V2fmpY/ImmediatelyFast-Fabric-1.17.2%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/8a352b89a4c855203dc6e541242e545519b3963947c78b9dc312bbd2fecc898b/immediatelyfast.jar"
       }
     },
     {
@@ -150,6 +180,11 @@
         "version": "5.27.21-build.2",
         "versionId": "SNAb2xVu",
         "filename": "modernfix-5.27.21-build.2.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/TjSm1wrD/versions/SNAb2xVu/modernfix-5.27.21-build.2.jar",
+        "mcim": "https://mod.mcimirror.top/data/TjSm1wrD/versions/SNAb2xVu/modernfix-5.27.21-build.2.jar",
+        "neol": "http://47.122.127.164:8707/files/9b87dbcbed2a0daae939b82613648c2fc498b7fb73ac88534057bcb29cee2486/modernfix.jar"
       }
     },
     {
@@ -170,6 +205,11 @@
         "version": "4.1.2+26.3-fabric",
         "versionId": "jqOVPlQ8",
         "filename": "cullleaves-fabric-4.1.2+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/GNxdLCoP/versions/jqOVPlQ8/cullleaves-fabric-4.1.2%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/GNxdLCoP/versions/jqOVPlQ8/cullleaves-fabric-4.1.2%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/b8ae4780181512888d4b7fc0f56ed60fd521b9ca17df2713a8b9a77d01b73e20/cull-leaves.jar"
       }
     },
     {
@@ -190,6 +230,11 @@
         "version": "mc26.3-0.9.7+fabric",
         "versionId": "x7dhlTg5",
         "filename": "sodium-extra-fabric-0.9.7+mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/PtjYWJkn/versions/x7dhlTg5/sodium-extra-fabric-0.9.7%2Bmc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/PtjYWJkn/versions/x7dhlTg5/sodium-extra-fabric-0.9.7%2Bmc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/c36a08cc9a5b1cab3c0063236e422491c4948ecfd70694eebc504a456dc49488/sodium-extra.jar"
       }
     },
     {
@@ -210,6 +255,11 @@
         "version": "mc26.3-2.2.9+fabric",
         "versionId": "4J9doNaF",
         "filename": "reeses-sodium-options-fabric-2.2.9+mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/Bh37bMuy/versions/4J9doNaF/reeses-sodium-options-fabric-2.2.9%2Bmc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/Bh37bMuy/versions/4J9doNaF/reeses-sodium-options-fabric-2.2.9%2Bmc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/cd4fee8282aedcd0b290913515df91e66abfe44b522719bc04bded1a4e5d7158/reeses-sodium-options.jar"
       }
     },
     {
@@ -230,6 +280,11 @@
         "version": "fabric-26.3-26.6.3",
         "versionId": "nlWMQvIZ",
         "filename": "xaerominimap-fabric-26.3-26.6.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/1bokaNcj/versions/nlWMQvIZ/xaerominimap-fabric-26.3-26.6.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/1bokaNcj/versions/nlWMQvIZ/xaerominimap-fabric-26.3-26.6.3.jar",
+        "neol": "http://47.122.127.164:8707/files/9c64b1a54878c656b487971419b261bd56932abf1265cc2ccd0af9496b9688ef/xaeros-minimap.jar"
       }
     },
     {
@@ -250,6 +305,11 @@
         "version": "fabric-26.3-1.47.3",
         "versionId": "WcnIWnOg",
         "filename": "xaeroworldmap-fabric-26.3-1.47.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/NcUtCpym/versions/WcnIWnOg/xaeroworldmap-fabric-26.3-1.47.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/NcUtCpym/versions/WcnIWnOg/xaeroworldmap-fabric-26.3-1.47.3.jar",
+        "neol": "http://47.122.127.164:8707/files/e38c243c589061288ce5be94b6deb5dc17db1daea8c1a4ff5f1ffbf633841580/xaeros-world-map.jar"
       }
     },
     {
@@ -270,6 +330,11 @@
         "version": "2.37.4+fabric-26.3",
         "versionId": "cJTlqyrr",
         "filename": "XaeroPlus-2.37.4+fabric-26.3-WM1.47.3-MM26.6.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/EnPUzSTg/versions/cJTlqyrr/XaeroPlus-2.37.4%2Bfabric-26.3-WM1.47.3-MM26.6.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/EnPUzSTg/versions/cJTlqyrr/XaeroPlus-2.37.4%2Bfabric-26.3-WM1.47.3-MM26.6.3.jar",
+        "neol": "http://47.122.127.164:8707/files/22e64ce60f012a84798dadd25543ec52f54e3c5a380815a84edf62ae4fe59a55/xaeroplus.jar"
       }
     },
     {
@@ -290,6 +355,11 @@
         "version": "31.24.0.132",
         "versionId": "s5IfQyC6",
         "filename": "jei-26.3-fabric-31.24.0.132.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/u6dRKJwZ/versions/s5IfQyC6/jei-26.3-fabric-31.24.0.132.jar",
+        "mcim": "https://mod.mcimirror.top/data/u6dRKJwZ/versions/s5IfQyC6/jei-26.3-fabric-31.24.0.132.jar",
+        "neol": "http://47.122.127.164:8707/files/6612199c35b0b195829f36814b209a749fe55047a4329fb7b4cf121927138f12/jei.jar"
       }
     },
     {
@@ -310,6 +380,11 @@
         "version": "26.3.5+fabric",
         "versionId": "71CTWqdE",
         "filename": "Jade-mc26.3-Fabric-26.3.5.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/nvQzSEkH/versions/71CTWqdE/Jade-mc26.3-Fabric-26.3.5.jar",
+        "mcim": "https://mod.mcimirror.top/data/nvQzSEkH/versions/71CTWqdE/Jade-mc26.3-Fabric-26.3.5.jar",
+        "neol": "http://47.122.127.164:8707/files/4899d6c60afa2af859b3a7e0824d0ef6b404f26458f831e3d877faa36be9af1c/jade.jar"
       }
     },
     {
@@ -330,6 +405,11 @@
         "version": "3.0.10+mc26.3",
         "versionId": "PHjDtQay",
         "filename": "appleskin-fabric-mc26.3-3.0.10.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/EsAfCjCV/versions/PHjDtQay/appleskin-fabric-mc26.3-3.0.10.jar",
+        "mcim": "https://mod.mcimirror.top/data/EsAfCjCV/versions/PHjDtQay/appleskin-fabric-mc26.3-3.0.10.jar",
+        "neol": "http://47.122.127.164:8707/files/cb05087c39f0d860611aa1fae7cf63560214d1b71378a7c903c18dc370b5c3ce/appleskin.jar"
       }
     },
     {
@@ -350,6 +430,11 @@
         "version": "19.0.0-beta.3",
         "versionId": "g9ICu3fu",
         "filename": "ok_zoomer-19.0.0-beta.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/aXf2OSFU/versions/g9ICu3fu/ok_zoomer-19.0.0-beta.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/aXf2OSFU/versions/g9ICu3fu/ok_zoomer-19.0.0-beta.3.jar",
+        "neol": "http://47.122.127.164:8707/files/d5bfc58ee419db9806592a6ade149cd18ad7ba1cd4018a2823b14c2b3ac35b7f/ok-zoomer.jar"
       }
     },
     {
@@ -370,6 +455,11 @@
         "version": "1.1.7+26.3",
         "versionId": "QaSD97DN",
         "filename": "lightweight-inventory-sorting-1.1.7+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/JrrZfsph/versions/QaSD97DN/lightweight-inventory-sorting-1.1.7%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/JrrZfsph/versions/QaSD97DN/lightweight-inventory-sorting-1.1.7%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/253f14e9c7415cbca4e97a0c1017092bd8495cb96b4cef25d294b265218be50f/lightweight-inventory-sorting.jar"
       }
     },
     {
@@ -390,6 +480,11 @@
         "version": "26.3-2.31-fabric",
         "versionId": "LeMuMhLv",
         "filename": "MouseTweaks-fabric-mc26.3-2.31.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/aC3cM3Vq/versions/LeMuMhLv/MouseTweaks-fabric-mc26.3-2.31.jar",
+        "mcim": "https://mod.mcimirror.top/data/aC3cM3Vq/versions/LeMuMhLv/MouseTweaks-fabric-mc26.3-2.31.jar",
+        "neol": "http://47.122.127.164:8707/files/7fa35df568c870c45fd144dc9a54139459ded823615dda32bc09d9025831e655/mouse-tweaks.jar"
       }
     },
     {
@@ -410,6 +505,11 @@
         "version": "3.0.1+26.3",
         "versionId": "Jt2sCWTQ",
         "filename": "continuity-3.0.1+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/1IjD5062/versions/Jt2sCWTQ/continuity-3.0.1%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/1IjD5062/versions/Jt2sCWTQ/continuity-3.0.1%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/429fb0946118e86cce8ace8b57d07e1971088fb3f8115439bb0f2f12df14f511/continuity.jar"
       }
     },
     {
@@ -430,6 +530,11 @@
         "version": "3.2.3+Fabric",
         "versionId": "23ioFWTR",
         "filename": "Gamma-Utils-Fabric-3.2.3+mc26.4.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/wdLuzzEP/versions/23ioFWTR/Gamma-Utils-Fabric-3.2.3%2Bmc26.4.jar",
+        "mcim": "https://mod.mcimirror.top/data/wdLuzzEP/versions/23ioFWTR/Gamma-Utils-Fabric-3.2.3%2Bmc26.4.jar",
+        "neol": "http://47.122.127.164:8707/files/0dab240e8853f0073d4c34ad6e8e986ad22e4daa600c57890a4ad7e4a7d6fa49/gamma-utils.jar"
       }
     },
     {
@@ -450,6 +555,11 @@
         "version": "2.11.1+26.3-fabric",
         "versionId": "uPYFkQMi",
         "filename": "skinrestorer-2.11.1+26.3-fabric.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/ghrZDhGW/versions/uPYFkQMi/skinrestorer-2.11.1%2B26.3-fabric.jar",
+        "mcim": "https://mod.mcimirror.top/data/ghrZDhGW/versions/uPYFkQMi/skinrestorer-2.11.1%2B26.3-fabric.jar",
+        "neol": "http://47.122.127.164:8707/files/3e28e5551fc4963aea7c18b2355a23c7ab4f715d4816ce9550e21a453707cbe2/skinrestorer.jar"
       }
     },
     {
@@ -470,6 +580,11 @@
         "version": "1.3.3",
         "versionId": "9O2ZSOkh",
         "filename": "chat_heads-1.3.3-fabric-26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/Wb5oqrBJ/versions/9O2ZSOkh/chat_heads-1.3.3-fabric-26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/Wb5oqrBJ/versions/9O2ZSOkh/chat_heads-1.3.3-fabric-26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/bd19c42f17a263a9cc37c038770ceb9f7dcb31fcb00584672d3d0bd4c6503b6f/chat-heads.jar"
       }
     },
     {
@@ -490,6 +605,11 @@
         "version": "7.3.4",
         "versionId": "ItyT6CSP",
         "filename": "IMBlocker-7.3.4-fabric-26.1+.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/WMDesFsZ/versions/ItyT6CSP/IMBlocker-7.3.4-fabric-26.1%2B.jar",
+        "mcim": "https://mod.mcimirror.top/data/WMDesFsZ/versions/ItyT6CSP/IMBlocker-7.3.4-fabric-26.1%2B.jar",
+        "neol": "http://47.122.127.164:8707/files/b0467b36c08c4318a45592f61c8899c0b2ab5aa4eea9370fd7d929a577420c26/imblocker.jar"
       }
     },
     {
@@ -510,6 +630,11 @@
         "version": "1.5.0",
         "versionId": "1RaYV3Oy",
         "filename": "no-resource-pack-warnings-1.5.0.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/6xKUDQcB/versions/1RaYV3Oy/no-resource-pack-warnings-1.5.0.jar",
+        "mcim": "https://mod.mcimirror.top/data/6xKUDQcB/versions/1RaYV3Oy/no-resource-pack-warnings-1.5.0.jar",
+        "neol": "http://47.122.127.164:8707/files/da30dbb376feaf817fe5911c6ec8e3ec4060cfa67a775b5636b68888ad96d4bd/no-resource-pack-warnings.jar"
       }
     },
     {
@@ -530,6 +655,11 @@
         "version": "fabric-2.6.28+26.3",
         "versionId": "6mgv79ZZ",
         "filename": "voicechat-fabric-2.6.28+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/9eGKb6K1/versions/6mgv79ZZ/voicechat-fabric-2.6.28%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/9eGKb6K1/versions/6mgv79ZZ/voicechat-fabric-2.6.28%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/845938b6b9d6c73ecd97252fce303e1b30a883cee0fd1634681cff5a21c146f2/simple-voice-chat.jar"
       }
     },
     {
@@ -550,6 +680,11 @@
         "version": "0.170.0+26.3",
         "versionId": "uim1dISX",
         "filename": "fabric-api-0.170.0+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/P7dR8mSH/versions/uim1dISX/fabric-api-0.170.0%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/P7dR8mSH/versions/uim1dISX/fabric-api-0.170.0%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/b09d2387498d66f1abaf68a88ad7d26e9f59d2a3eb75e6f7c4cd25b4972ce63b/fabric-api.jar"
       }
     },
     {
@@ -570,6 +705,11 @@
         "version": "0.30.3",
         "versionId": "231JjEDd",
         "filename": "malilib-fabric-26.3-0.30.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/GcWjdA9I/versions/231JjEDd/malilib-fabric-26.3-0.30.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/GcWjdA9I/versions/231JjEDd/malilib-fabric-26.3-0.30.3.jar",
+        "neol": "http://47.122.127.164:8707/files/d98ab4dc97d76b0f37124edc450db9e0f81bfec079b5567fcae4af6fe09de69c/malilib.jar"
       }
     },
     {
@@ -590,6 +730,11 @@
         "version": "26.3.172+fabric",
         "versionId": "vlfDgGDj",
         "filename": "cloth-config-fabric-26.3.172.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/9s6osm5g/versions/vlfDgGDj/cloth-config-fabric-26.3.172.jar",
+        "mcim": "https://mod.mcimirror.top/data/9s6osm5g/versions/vlfDgGDj/cloth-config-fabric-26.3.172.jar",
+        "neol": "http://47.122.127.164:8707/files/2e992b7e2311c4c652b64798924f24e021b4207314bc80e3e7a6ee99a0143529/cloth-config.jar"
       }
     },
     {
@@ -610,6 +755,11 @@
         "version": "3.9.12+26.3-fabric",
         "versionId": "GAdyZJj9",
         "filename": "yet_another_config_lib_v3-3.9.12+26.3-fabric.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/1eAoo2KR/versions/GAdyZJj9/yet_another_config_lib_v3-3.9.12%2B26.3-fabric.jar",
+        "mcim": "https://mod.mcimirror.top/data/1eAoo2KR/versions/GAdyZJj9/yet_another_config_lib_v3-3.9.12%2B26.3-fabric.jar",
+        "neol": "http://47.122.127.164:8707/files/58f92e6ba2aa8953ef173678f77fb75905f45c60896a9c71b22463baacdd7454/yacl.jar"
       }
     },
     {
@@ -630,6 +780,11 @@
         "version": "1.14.4+kotlin.2.5.0",
         "versionId": "5gm6MHc3",
         "filename": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
+        "mcim": "https://mod.mcimirror.top/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
+        "neol": "http://47.122.127.164:8707/files/d26682a52384a51f63d5e052e62d18629c4465edaa39a6d2d094046a3add277b/fabric-language-kotlin.jar"
       }
     },
     {
@@ -650,6 +805,11 @@
         "version": "26.3.0-9.5-fabric+forge+neo",
         "versionId": "B77v6Gxj",
         "filename": "collective-26.3.0-9.5.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/e0M1UDsY/versions/B77v6Gxj/collective-26.3.0-9.5.jar",
+        "mcim": "https://mod.mcimirror.top/data/e0M1UDsY/versions/B77v6Gxj/collective-26.3.0-9.5.jar",
+        "neol": "http://47.122.127.164:8707/files/56fcd5eb3fb24fb7a5b339d063e8d526d1343466801faf48800fd852e3f85516/collective.jar"
       }
     },
     {
@@ -670,6 +830,11 @@
         "version": "2.14.25",
         "versionId": "pB8O6fTf",
         "filename": "CreativeCore_FABRIC_v2.14.25_mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/OsZiaDHq/versions/pB8O6fTf/CreativeCore_FABRIC_v2.14.25_mc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/OsZiaDHq/versions/pB8O6fTf/CreativeCore_FABRIC_v2.14.25_mc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/65d3dbfd869d884c3952970f9162363afcd81f7d265b1190c4bdf603a4442179/creativecore.jar"
       }
     },
     {
@@ -690,6 +855,11 @@
         "version": "26.3.1",
         "versionId": "JpKvrr9J",
         "filename": "ForgeConfigAPIPort-v26.3.1-mc26.3.x-Fabric.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/ohNO6lps/versions/JpKvrr9J/ForgeConfigAPIPort-v26.3.1-mc26.3.x-Fabric.jar",
+        "mcim": "https://mod.mcimirror.top/data/ohNO6lps/versions/JpKvrr9J/ForgeConfigAPIPort-v26.3.1-mc26.3.x-Fabric.jar",
+        "neol": "http://47.122.127.164:8707/files/95cc2bd7a943f910a54baf2f65acde301dcfb3d8aeff2c989c04c416d5a4a1cd/forge-config-api-port.jar"
       }
     },
     {
@@ -710,6 +880,11 @@
         "version": "0.7.6",
         "versionId": "MzGKWwYI",
         "filename": "mezz_config-26.3-fabric-0.7.6.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/7tEfOcA7/versions/MzGKWwYI/mezz_config-26.3-fabric-0.7.6.jar",
+        "mcim": "https://mod.mcimirror.top/data/7tEfOcA7/versions/MzGKWwYI/mezz_config-26.3-fabric-0.7.6.jar",
+        "neol": "http://47.122.127.164:8707/files/e2000edde218440568ea913cefda165cbed1c6fe6a799b2ab37f0a31b1196f6a/mezzconfig.jar"
       }
     },
     {
@@ -730,6 +905,11 @@
         "version": "1.3.6+fabric-26.3",
         "versionId": "UDkZRIuc",
         "filename": "chatanimation-fabric-1.3.6+mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/DnNYdJsx/versions/UDkZRIuc/chatanimation-fabric-1.3.6%2Bmc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/DnNYdJsx/versions/UDkZRIuc/chatanimation-fabric-1.3.6%2Bmc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/c50c2a1947cac4bf1ed9eb791bc563118d4b47c8f079f8fb1e43865375aca5a7/chatanimation.jar"
       }
     },
     {
@@ -750,6 +930,11 @@
         "version": "1.12.0",
         "versionId": "Dt9uLOmM",
         "filename": "skinlayers3d-fabric-1.12.0-mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/zV5r3pPn/versions/Dt9uLOmM/skinlayers3d-fabric-1.12.0-mc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/zV5r3pPn/versions/Dt9uLOmM/skinlayers3d-fabric-1.12.0-mc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/7084beb1ee200ff3d1f276a92889983e94c05abda7ce58a44d19644d0c7ace8f/3dskinlayers.jar"
       }
     },
     {
@@ -770,6 +955,11 @@
         "version": "1.11.3",
         "versionId": "HzJI5xeL",
         "filename": "waveycapes-fabric-1.11.3-mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/kYuIpRLv/versions/HzJI5xeL/waveycapes-fabric-1.11.3-mc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/kYuIpRLv/versions/HzJI5xeL/waveycapes-fabric-1.11.3-mc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/3aa1122e150b4dc21c39cd418b48aeea9e2183cefac0faa6f8d1528b67daaf7e/wavey-capes.jar"
       }
     },
     {
@@ -790,6 +980,11 @@
         "version": "5.3.2-26.3-fabric",
         "versionId": "A5X8OkYf",
         "filename": "DetailArmorBarReconstructed-5.3.2-26.3-fabric.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/Si9Uim4y/versions/A5X8OkYf/DetailArmorBarReconstructed-5.3.2-26.3-fabric.jar",
+        "mcim": "https://mod.mcimirror.top/data/Si9Uim4y/versions/A5X8OkYf/DetailArmorBarReconstructed-5.3.2-26.3-fabric.jar",
+        "neol": "http://47.122.127.164:8707/files/9ba97a9ec3b7c0aafacb8fd0f90a12faad58dabc2eeaec0ecb703b901282074d/detail-armor-bar.jar"
       }
     },
     {
@@ -810,6 +1005,11 @@
         "version": "1.0.6+mc26.3-fabric",
         "versionId": "QzMfCEDG",
         "filename": "EclipseUI-fabric-1.0.6-fabric-26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/99cGtHRy/versions/QzMfCEDG/EclipseUI-fabric-1.0.6-fabric-26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/99cGtHRy/versions/QzMfCEDG/EclipseUI-fabric-1.0.6-fabric-26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/189e177b08b685cfea4da975cd5059c591d7093a458568e626a53d61948cf05b/eclipseui.jar"
       }
     },
     {
@@ -830,6 +1030,11 @@
         "version": "3.3.17-fabric-26.3",
         "versionId": "UUP6jAsn",
         "filename": "entity_model_features-3.3.17-26.3-fabric.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/4I1XuqiY/versions/UUP6jAsn/entity_model_features-3.3.17-26.3-fabric.jar",
+        "mcim": "https://mod.mcimirror.top/data/4I1XuqiY/versions/UUP6jAsn/entity_model_features-3.3.17-26.3-fabric.jar",
+        "neol": "http://47.122.127.164:8707/files/d4e78270aedaf20fe8756f43533f6c768f08de4b41b9be8d5855a75a3c191bbd/entity-model-features.jar"
       }
     },
     {
@@ -850,6 +1055,11 @@
         "version": "7.2.11-fabric-26.3",
         "versionId": "Zr5HBjAL",
         "filename": "entity_texture_features-7.2.11-26.3-fabric.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/BVzZfTc1/versions/Zr5HBjAL/entity_texture_features-7.2.11-26.3-fabric.jar",
+        "mcim": "https://mod.mcimirror.top/data/BVzZfTc1/versions/Zr5HBjAL/entity_texture_features-7.2.11-26.3-fabric.jar",
+        "neol": "http://47.122.127.164:8707/files/ed840e36d6135f2d62dfbe19c3c68bd02287aef6805d19ed370bfd7636e54233/entitytexturefeatures.jar"
       }
     },
     {
@@ -870,6 +1080,11 @@
         "version": "3.0.3",
         "versionId": "4yALkmwU",
         "filename": "smoothscroll-3.0.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/CllP7wW0/versions/4yALkmwU/smoothscroll-3.0.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/CllP7wW0/versions/4yALkmwU/smoothscroll-3.0.3.jar",
+        "neol": "http://47.122.127.164:8707/files/90a4d460149a9311649aff7fa40a508f9f49d17829a65f739ecc2457f035c637/smooth-scroll.jar"
       }
     },
     {
@@ -890,6 +1105,11 @@
         "version": "1.0.9+26.3",
         "versionId": "PfqNxRJs",
         "filename": "SodiumBlur-1.0.9+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/hqUtEdTj/versions/PfqNxRJs/SodiumBlur-1.0.9%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/hqUtEdTj/versions/PfqNxRJs/SodiumBlur-1.0.9%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/46c82b953f93f28e53b0e59d497decc501b586c2b4592d0f486685f80461947d/sodium-blur.jar"
       }
     },
     {
@@ -910,6 +1130,11 @@
         "version": "1.12.3+26.3-fabric",
         "versionId": "fvZhQOqk",
         "filename": "iris-fabric-1.12.3+mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/YL57xq9U/versions/fvZhQOqk/iris-fabric-1.12.3%2Bmc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/YL57xq9U/versions/fvZhQOqk/iris-fabric-1.12.3%2Bmc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/b05f37e8820296bdfcedd79951bc2ed47703289a9c6752d41ec2b533423b15b9/iris.jar"
       }
     },
     {
@@ -930,6 +1155,11 @@
         "version": "1.0.7",
         "versionId": "GXckg72l",
         "filename": "fastershadowmapper+26.3-1.0.7.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/nSRLvOHG/versions/GXckg72l/fastershadowmapper%2B26.3-1.0.7.jar",
+        "mcim": "https://mod.mcimirror.top/data/nSRLvOHG/versions/GXckg72l/fastershadowmapper%2B26.3-1.0.7.jar",
+        "neol": "http://47.122.127.164:8707/files/04f3a9110602c329bb6f3402f06e3564147279eeb2f5638cb2914d916701d853/fism.jar"
       }
     },
     {
@@ -950,6 +1180,11 @@
         "version": "1.15.0+26.3",
         "versionId": "dadB31Pe",
         "filename": "PresenceFootsteps-1.15.0+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/rcTfTZr3/versions/dadB31Pe/PresenceFootsteps-1.15.0%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/rcTfTZr3/versions/dadB31Pe/PresenceFootsteps-1.15.0%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/723f3db9996a258a8cf4c283026eac0f0a78895c2f0b90f2d9e789eb7e4d0be4/presence-footsteps.jar"
       }
     },
     {
@@ -970,6 +1205,11 @@
         "version": "2.0.9+26.3",
         "versionId": "2mGKMscV",
         "filename": "fallingleaves-2.0.9+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/WhbRG4iK/versions/2mGKMscV/fallingleaves-2.0.9%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/WhbRG4iK/versions/2mGKMscV/fallingleaves-2.0.9%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/eb90d4c2626c755dae35807f2cf84e60c4f63ce5cfda2165d5754bd0ff11f943/fallingleaves.jar"
       }
     },
     {
@@ -990,6 +1230,11 @@
         "version": "4.13.1+26.3",
         "versionId": "psn1Sf1S",
         "filename": "lambdynamiclights-4.13.1+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/yBW8D80W/versions/psn1Sf1S/lambdynamiclights-4.13.1%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/yBW8D80W/versions/psn1Sf1S/lambdynamiclights-4.13.1%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/ef79ac9783939cb65c369fd8c92e4c7ef02bf6b955e433dbf95bd9c92a0532a0/lambdynamiclights.jar"
       }
     },
     {
@@ -1010,6 +1255,11 @@
         "version": "0.29.2",
         "versionId": "wY6SgUwn",
         "filename": "litematica-fabric-26.3-0.29.2.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/bEpr0Arc/versions/wY6SgUwn/litematica-fabric-26.3-0.29.2.jar",
+        "mcim": "https://mod.mcimirror.top/data/bEpr0Arc/versions/wY6SgUwn/litematica-fabric-26.3-0.29.2.jar",
+        "neol": "http://47.122.127.164:8707/files/3e7978507d33fe1ea0c7a6fe41140dae122e510e91699034f5add49451b228f2/litematica.jar"
       }
     },
     {
@@ -1030,6 +1280,11 @@
         "version": "3.2.3",
         "versionId": "gnQ8CGTG",
         "filename": "litematica-printer-26.3-3.2.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/3llatzyE/versions/gnQ8CGTG/litematica-printer-26.3-3.2.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/3llatzyE/versions/gnQ8CGTG/litematica-printer-26.3-3.2.3.jar",
+        "neol": "http://47.122.127.164:8707/files/ab380de543c979160568cae83df2eba9bfe26e57cdb07aee552a972dbe5240b3/litematica-printer.jar"
       }
     },
     {
@@ -1050,6 +1305,11 @@
         "version": "0.30.2",
         "versionId": "LNlRchs3",
         "filename": "tweakeroo-fabric-26.3-0.30.2.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/t5wuYk45/versions/LNlRchs3/tweakeroo-fabric-26.3-0.30.2.jar",
+        "mcim": "https://mod.mcimirror.top/data/t5wuYk45/versions/LNlRchs3/tweakeroo-fabric-26.3-0.30.2.jar",
+        "neol": "http://47.122.127.164:8707/files/2bae3a4fbac0e0d5a960a78fe9694fdbd05045cb86c2b1dd7671c917257e95d7/tweakeroo.jar"
       }
     },
     {
@@ -1070,6 +1330,11 @@
         "version": "0.41.3",
         "versionId": "lnMrr7fA",
         "filename": "minihud-fabric-26.3-0.41.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/UMxybHE8/versions/lnMrr7fA/minihud-fabric-26.3-0.41.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/UMxybHE8/versions/lnMrr7fA/minihud-fabric-26.3-0.41.3.jar",
+        "neol": "http://47.122.127.164:8707/files/90229225a93983900f4423356632f02ecb50e85845c880f1284922cfcd849233/minihud.jar"
       }
     },
     {
@@ -1090,6 +1355,11 @@
         "version": "0.0.17+26.3",
         "versionId": "h6RajAPd",
         "filename": "schematicpreview-0.0.17+26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/OC1Ud2T4/versions/h6RajAPd/schematicpreview-0.0.17%2B26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/OC1Ud2T4/versions/h6RajAPd/schematicpreview-0.0.17%2B26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/4bad885782cd21eab7c6d46841259913cf177af26e5ff3af1f605df7205babc1/schematicpreview.jar"
       }
     },
     {
@@ -1110,6 +1380,11 @@
         "version": "3.4.1-26.3",
         "versionId": "IhoXrCRh",
         "filename": "DistantHorizons-3.4.1-26.3-fabric-neoforge.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/uCdwusMi/versions/IhoXrCRh/DistantHorizons-3.4.1-26.3-fabric-neoforge.jar",
+        "mcim": "https://mod.mcimirror.top/data/uCdwusMi/versions/IhoXrCRh/DistantHorizons-3.4.1-26.3-fabric-neoforge.jar",
+        "neol": "http://47.122.127.164:8707/files/d53d355248431f5cf41233bb3b4cd955d3dd114d0f5ee39d5f9d16d50d2d225f/distanthorizons.jar"
       }
     },
     {
@@ -1130,6 +1405,11 @@
         "version": "6.3.11",
         "versionId": "LFUkYKC1",
         "filename": "AmbientSounds_FABRIC_v6.3.11_mc26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/fM515JnW/versions/LFUkYKC1/AmbientSounds_FABRIC_v6.3.11_mc26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/fM515JnW/versions/LFUkYKC1/AmbientSounds_FABRIC_v6.3.11_mc26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/5e9677b06ed2ada8108b42e1d78355853b5193565d61af3c9509981344fa1a73/ambientsounds.jar"
       }
     },
     {
@@ -1150,6 +1430,11 @@
         "version": "0.50.0",
         "versionId": "U1mfuj15",
         "filename": "Flashback-0.50.0-for-MC26.3.jar"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/4das1Fjq/versions/U1mfuj15/Flashback-0.50.0-for-MC26.3.jar",
+        "mcim": "https://mod.mcimirror.top/data/4das1Fjq/versions/U1mfuj15/Flashback-0.50.0-for-MC26.3.jar",
+        "neol": "http://47.122.127.164:8707/files/ac5cb5e13144a66610678172a743f969cd4859aa469f32c1c8e0fd052225689d/flashback.jar"
       }
     },
     {
@@ -1170,6 +1455,11 @@
         "version": "r5.10.1",
         "versionId": "fokAwHpM",
         "filename": "ComplementaryReimagined_r5.10.1.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip",
+        "mcim": "https://mod.mcimirror.top/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip",
+        "neol": "http://47.122.127.164:8707/files/f40440916515ce17ce51f86a974b3fcbf40b29a776138ab2d31d3a2a6cc5a928/ComplementaryReimagined_r5.10.1.zip"
       }
     },
     {
@@ -1190,6 +1480,11 @@
         "version": "10.1.9",
         "versionId": "UOovZBcu",
         "filename": "BSL_v10.1.9.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/Q1vvjJYV/versions/UOovZBcu/BSL_v10.1.9.zip",
+        "mcim": "https://mod.mcimirror.top/data/Q1vvjJYV/versions/UOovZBcu/BSL_v10.1.9.zip",
+        "neol": "http://47.122.127.164:8707/files/0bea021966f5762306285c41234e1edb6e096ec0423a4ec5b99307df77a31d16/BSL_v10.1.9.zip"
       }
     },
     {
@@ -1210,6 +1505,11 @@
         "version": "2.1.2",
         "versionId": "kC2Y8q1P",
         "filename": "Bliss_v2.1.2_(Chocapic13_Shaders_edit).zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/ZvMtQlho/versions/kC2Y8q1P/Bliss_v2.1.2_%28Chocapic13_Shaders_edit%29.zip",
+        "mcim": "https://mod.mcimirror.top/data/ZvMtQlho/versions/kC2Y8q1P/Bliss_v2.1.2_%28Chocapic13_Shaders_edit%29.zip",
+        "neol": "http://47.122.127.164:8707/files/f41db92acc585fe9ffe0cc124d6ecaea27cef9ded91129ebc2a8e60226947b2c/Bliss_v2.1.2_%28Chocapic13_Shaders_edit%29.zip"
       }
     },
     {
@@ -1230,6 +1530,11 @@
         "version": "3.9",
         "versionId": "IsqhVpb8",
         "filename": "Solas Shader V3.9.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/EpQFjzrQ/versions/IsqhVpb8/Solas%20Shader%20V3.9.zip",
+        "mcim": "https://mod.mcimirror.top/data/EpQFjzrQ/versions/IsqhVpb8/Solas%20Shader%20V3.9.zip",
+        "neol": "http://47.122.127.164:8707/files/e207c3c7e2ca572457e03b998dbfa383fb1251324ad78ea7b7faee90b533d748/Solas%20Shader%20V3.9.zip"
       }
     },
     {
@@ -1250,6 +1555,11 @@
         "version": "v1.4",
         "versionId": "BnGklH5y",
         "filename": "photon_v1.4.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/lLqFfGNs/versions/BnGklH5y/photon_v1.4.zip",
+        "mcim": "https://mod.mcimirror.top/data/lLqFfGNs/versions/BnGklH5y/photon_v1.4.zip",
+        "neol": "http://47.122.127.164:8707/files/da0929b38f5fd99befaaa8cd141cbf60e1fad05b92d916d0eeeee7c79f86c0fd/photon_v1.4.zip"
       }
     },
     {
@@ -1270,6 +1580,11 @@
         "version": "1.11.2",
         "versionId": "xfE3qfr5",
         "filename": "FreshAnimations_v1.11.2_26.1+.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/50dA9Sha/versions/xfE3qfr5/FreshAnimations_v1.11.2_26.1%2B.zip",
+        "mcim": "https://mod.mcimirror.top/data/50dA9Sha/versions/xfE3qfr5/FreshAnimations_v1.11.2_26.1%2B.zip",
+        "neol": "http://47.122.127.164:8707/files/8df24af99d185e49612b16f8f7a5bfc637997728a8e9746d3349b1a44f901e05/FreshAnimations_v1.11.2_26.1%2B.zip"
       }
     },
     {
@@ -1290,6 +1605,11 @@
         "version": "1.10.3",
         "versionId": "vrCmJytA",
         "filename": "FA+All_Extensions-v1.10.3.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/YAVTU8mK/versions/vrCmJytA/FA%2BAll_Extensions-v1.10.3.zip",
+        "mcim": "https://mod.mcimirror.top/data/YAVTU8mK/versions/vrCmJytA/FA%2BAll_Extensions-v1.10.3.zip",
+        "neol": "http://47.122.127.164:8707/files/4e55d91383dfefac6913496fb7cdb3a218b7f44b6ebe35266d422a4af2d5eadf/FA%2BAll_Extensions-v1.10.3.zip"
       }
     },
     {
@@ -1310,6 +1630,11 @@
         "version": "1.6.2",
         "versionId": "jdtqjEuQ",
         "filename": "FA+Classic_Horses-v1.6.2.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/rrRWRbvm/versions/jdtqjEuQ/FA%2BClassic_Horses-v1.6.2.zip",
+        "mcim": "https://mod.mcimirror.top/data/rrRWRbvm/versions/jdtqjEuQ/FA%2BClassic_Horses-v1.6.2.zip",
+        "neol": "http://47.122.127.164:8707/files/21a0aa75c37361bdc5ca3037331a2648727afe877e7603be35e7542de8e06d6c/FA%2BClassic_Horses-v1.6.2.zip"
       }
     },
     {
@@ -1330,6 +1655,11 @@
         "version": "4",
         "versionId": "5GEOLuUj",
         "filename": "Stay True x §7Better§bOres§93D§0.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/6Yj8BvGb/versions/5GEOLuUj/Stay%20True%20x%20%C2%A77Better%C2%A7bOres%C2%A793D%C2%A70.zip",
+        "mcim": "https://mod.mcimirror.top/data/6Yj8BvGb/versions/5GEOLuUj/Stay%20True%20x%20%C2%A77Better%C2%A7bOres%C2%A793D%C2%A70.zip",
+        "neol": "http://47.122.127.164:8707/files/88699492fcc32d366f7bdebb9f1cceb3799550e90cf3130e27ddbaf833afd299/Stay%20True%20x%20%C2%A77Better%C2%A7bOres%C2%A793D%C2%A70.zip"
       }
     },
     {
@@ -1350,6 +1680,11 @@
         "version": "0.6.11",
         "versionId": "KecKqg2o",
         "filename": "Animated-Ore-0.6.11+mc1.20-26.4.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/nVJgBqVj/versions/KecKqg2o/Animated-Ore-0.6.11%2Bmc1.20-26.4.zip",
+        "mcim": "https://mod.mcimirror.top/data/nVJgBqVj/versions/KecKqg2o/Animated-Ore-0.6.11%2Bmc1.20-26.4.zip",
+        "neol": "http://47.122.127.164:8707/files/ae78e273cd7441d4f6348c49aef6c859255d3cdceb8d61519fc2d8a2da09baad/Animated-Ore-0.6.11%2Bmc1.20-26.4.zip"
       }
     },
     {
@@ -1370,6 +1705,11 @@
         "version": "1.0",
         "versionId": "Jdb1VJBa",
         "filename": "§eXaero's-Map-Frame-Hard.zip"
+      },
+      "urls": {
+        "official": "https://cdn.modrinth.com/data/KXiQUWqJ/versions/Jdb1VJBa/%C2%A7eXaero%27s-Map-Frame-Hard.zip",
+        "mcim": "https://mod.mcimirror.top/data/KXiQUWqJ/versions/Jdb1VJBa/%C2%A7eXaero%27s-Map-Frame-Hard.zip",
+        "neol": "http://47.122.127.164:8707/files/247392c5f31d0fc3cb32307bd1f4d0d30cf5d67a6fa16c7b66c7cfe3224b2b7d/%C2%A7eXaero%27s-Map-Frame-Hard.zip"
       }
     }
   ],
