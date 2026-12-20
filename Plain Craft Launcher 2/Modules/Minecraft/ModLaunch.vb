@@ -1479,7 +1479,17 @@ NextInstance:
         If Settings.Get(Of Integer)("LaunchArgumentWindowType") = 0 Then Args.Add("--fullscreen")
 
         '自动进入服务器
-        Dim Server As String = If(String.IsNullOrEmpty(CurrentLaunchOptions.ServerIp), Settings.Get(Of String)("VersionServerEnter", McInstanceSelected), CurrentLaunchOptions.ServerIp)
+        '森域长物实例：由主页「启动后直接进入森域长物服务器」复选框（NeoLDirectJoin）决定，
+        '地址取远端配置；显式传入的 ServerIp（如协议链接启动）优先，不受复选框影响
+        Dim Server As String
+        If Not String.IsNullOrEmpty(CurrentLaunchOptions.ServerIp) Then
+            Server = CurrentLaunchOptions.ServerIp
+        ElseIf IsNeoLInstanceSelected() Then
+            Server = If(Settings.Get(Of Boolean)("NeoLDirectJoin"), GetNeoLServerAddress(), "")
+            If Server.Any Then McLaunchLog("森域长物直达进服：" & Server)
+        Else
+            Server = Settings.Get(Of String)("VersionServerEnter", McInstanceSelected)
+        End If
         If Server.Any Then
             If McInstanceSelected.ReleaseTime > New Date(2023, 4, 4) Then
                 'QuickPlay
