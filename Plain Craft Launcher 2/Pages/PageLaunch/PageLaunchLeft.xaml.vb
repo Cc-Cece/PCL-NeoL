@@ -654,6 +654,35 @@ Finish:
             End Try
             EnsureNeoLServerEntry()
 
+            '启动器强制更新分级：远端标 forceUpdate 且有新版时，不更新不让启动游戏；
+            '普通更新保持可选（启动时弹窗提示，可稍后再说）。断网时远端配置为缓存/默认值，不误拦。
+            If NeoLCore.RemoteConfig.Current.Launcher.ForceUpdate AndAlso NeoLHasLauncherUpdate() Then
+                Dim ForceChoice As Integer = MyMsgBox(
+                    $"启动器 {NeoLCore.RemoteConfig.Current.Launcher.LatestVersion} 为强制更新（当前 {NeoLBuildVersion}），修复了核心问题，需要更新后才能启动游戏。",
+                    "启动器强制更新", "立即更新", "取消启动", ForceWait:=True)
+                If ForceChoice = 1 Then NeoLStartSelfUpdate()
+                Return False
+            End If
+
+            '核心前置完整性自检：Fabric API 等缺失/损坏（同步中断、被删、杀软隔离）时先补同步，
+            '补不齐明确报错并取消启动，不再让游戏以 Fabric 不兼容报错崩掉。断网无法判定则放行。
+            Dim BadCore As List(Of String) = Await VerifyCoreFilesAsync()
+            If BadCore IsNot Nothing AndAlso BadCore.Count > 0 Then
+                Hint($"检测到 {BadCore.Count} 个核心文件缺失或损坏，正在自动补同步...", HintType.Blue)
+                Logger.Warn("[NeoL自检] 核心文件缺失/损坏：" & String.Join("、", BadCore))
+                Dim Repaired As Boolean = Await SyncAllAsync(
+                    Sub(Text, Ratio) Logger.Info("[NeoL同步] " & Text))
+                If Not Repaired Then
+                    MyMsgBox("核心文件补同步未完成，缺少：" & String.Join("、", BadCore.Take(5)) &
+                             If(BadCore.Count > 5, $" 等共 {BadCore.Count} 个", "") &
+                             "。请检查网络后重试，或在主页下载卡点「检查更新」重新同步。",
+                             "整合包文件不完整", "知道了", ForceWait:=True)
+                    Return False
+                End If
+                Hint("核心文件已补齐，正在启动游戏", HintType.Green)
+                Return True
+            End If
+
             Dim Info As PackUpdateInfo = Await CheckPackUpdateAsync()
             If Not Info.HasUpdate Then Return True
 

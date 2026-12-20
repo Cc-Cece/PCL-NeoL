@@ -146,6 +146,24 @@ Public Module ModNeoLInstall
         End Try
     End Function
 
+    ''' <summary>
+    ''' 启动前完整性自检：核心前置（如 Fabric API）缺失/损坏的相对路径列表；
+    ''' 断网拉不到清单返回 Nothing（无法判定，放行）。实例不存在返回空表（走一键安装流程）。
+    ''' </summary>
+    Public Async Function VerifyCoreFilesAsync() As Task(Of List(Of String))
+        Try
+            Dim Folder As String = GetNeoLInstanceFolder()
+            If Not FileUtils.Exists(Folder & NeoLInstanceName & ".json") Then Return New List(Of String)()
+            Dim Instance As McInstance = New McInstance(Folder).Load()
+            Dim GameDir As String = If(Instance IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Instance.PathIndie),
+                                       Instance.PathIndie, Folder)
+            Return Await New PackSync(GetManifestUrl()).VerifyCoreFilesAsync(GameDir)
+        Catch ex As Exception
+            Logger.Warn(ex, "森域长物核心文件自检失败，按无法判定处理")
+            Return Nothing
+        End Try
+    End Function
+
 #End Region
 
 #Region "一键同步安装"

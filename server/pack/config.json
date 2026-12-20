@@ -27,10 +27,10 @@
     "forceUpdate": false
   },
   "launcher": {
-    "latestVersion": "1.3.5",
+    "latestVersion": "1.3.6",
     "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
     "sha256": "e22ff51389a416e3e69d995e17458802d0cde71b4f63d56da68c50a27311fb88",
-    "forceUpdate": false,
-    "changelog": "1.3.5：语音免码直连，拿到启动器点连接语音即可进，名字自动取游戏账号名；管理员码可选填，验码后显示 Root 标记（悬浮窗成员卡与语音页）。"
+    "forceUpdate": true,
+    "changelog": "1.3.6（强制更新）：修复核心前置缺失导致 Fabric 不兼容报错——启动游戏前完整性自检，Fabric API 等核心文件缺失/损坏自动补同步，补不齐明确报错不启动；自更新分级，核心修复标强制更新。"
   }
 }

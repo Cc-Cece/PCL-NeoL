@@ -286,6 +286,36 @@ namespace NeoLCore
         }
 
         /// <summary>
+        /// 完整性自检：核心（core）文件逐个核对存在与 sha256，返回缺失/损坏的相对路径。
+        /// 清单拉取失败（断网）返回 null，表示无法判定，调用方应放行而非误拦。
+        /// 不看 .neol-pack.json 记录——记录与实际文件不一致（被删/杀软隔离/同步中断）正是要抓的情况。
+        /// </summary>
+        public async Task<List<string>?> VerifyCoreFilesAsync(string gameDir, PackManifest? manifest = null,
+            CancellationToken cancellationToken = default)
+        {
+            manifest ??= await FetchManifestAsync(cancellationToken).ConfigureAwait(false);
+            if (manifest == null) return null;
+            var bad = new List<string>();
+            var fullGameDir = Path.GetFullPath(gameDir);
+            foreach (var f in manifest.Files)
+            {
+                if (f == null || string.IsNullOrWhiteSpace(f.Path)) continue;
+                if (!string.Equals(f.Group, "core", StringComparison.OrdinalIgnoreCase)) continue;
+                var rel = NormalizeRelativePath(f.Path);
+                if (!TryResolveSafePath(fullGameDir, rel, out var localPath) || !File.Exists(localPath))
+                {
+                    bad.Add(rel);
+                    continue;
+                }
+                var expected = (f.Sha256 ?? string.Empty).Trim();
+                if (expected.Length == 0) continue;
+                var actual = await Task.Run(() => ComputeFileSha256(localPath), cancellationToken).ConfigureAwait(false);
+                if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase)) bad.Add(rel);
+            }
+            return bad;
+        }
+
+        /// <summary>
         /// 将指定游戏目录同步至远端清单版本。失败时保留旧版文件，绝不抛出未捕获异常。
         /// </summary>
         public Task<PackSyncResult> SyncAsync(string gameDir, CancellationToken cancellationToken = default)
