@@ -391,7 +391,7 @@ Public Module ModNeoLOverlay
             .ToolTip = Tip,
             .Child = MakeIcon(Data, Color, 20)
         }
-        AddHandler Btn.MouseEnter, Sub() Btn.Background = New SolidColorBrush(Color.FromArgb(&H22, &HFF, &HFF, &HFF))
+        AddHandler Btn.MouseEnter, Sub() Btn.Background = New SolidColorBrush(System.Windows.Media.Color.FromArgb(&H22, &HFF, &HFF, &HFF))
         AddHandler Btn.MouseLeave, Sub() Btn.Background = Brushes.Transparent
         AddHandler Btn.MouseLeftButtonUp, Sub(sender, e)
                                               If DragMoved Then Return
@@ -602,7 +602,7 @@ Public Module ModNeoLOverlay
                      Try
                          Dim CacheDir As String = PathTemp & "Cache\NeoLAvatars\"
                          Directory.CreateDirectory(CacheDir)
-                         Dim SafeName As String = String.Join("_", Name.Split(Path.GetInvalidFileNameChars()))
+                         Dim SafeName As String = String.Join("_", Name.Split(System.IO.Path.GetInvalidFileNameChars()))
                          Dim CacheFile As String = CacheDir & SafeName & ".png"
                          If Not File.Exists(CacheFile) Then
                              Using Client As New HttpClient()
@@ -628,6 +628,7 @@ Public Module ModNeoLOverlay
                              AvatarPending.Remove(Name)
                          End SyncLock
                      End Try
+                     Return True
                  End Function)
     End Sub
 
