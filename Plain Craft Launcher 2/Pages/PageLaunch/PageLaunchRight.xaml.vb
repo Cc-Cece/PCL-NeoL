@@ -153,6 +153,7 @@ Public Class PageLaunchRight
         Catch ex As Exception
             Logger.Warn(ex, "检查启动器更新失败")
         End Try
+        RefreshUpdateCard()
         PanUpdateBanner.Visibility = HasUpdate.ToVisibility
         If HasUpdate Then
             Dim Latest As String = RemoteConfig.Current.Launcher?.LatestVersion
@@ -164,6 +165,52 @@ Public Class PageLaunchRight
 
     Private Sub BtnSelfUpdate_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnSelfUpdate.Click
         NeoLStartSelfUpdate()
+    End Sub
+
+    ''' <summary>检查更新小卡刷新：当前版本/已最新/有新版+说明，强制更新标红。</summary>
+    Private Sub RefreshUpdateCard()
+        Dim HasUpdate As Boolean = False
+        Try
+            HasUpdate = NeoLHasLauncherUpdate()
+        Catch ex As Exception
+            Logger.Warn(ex, "检查启动器更新失败")
+        End Try
+        Dim Cfg = RemoteConfig.Current.Launcher
+        If HasUpdate Then
+            Dim Force As Boolean = Cfg IsNot Nothing AndAlso Cfg.ForceUpdate
+            LabUpdateStatus.Text = $"当前版本 v{NeoLBuildVersion}，新版本 v{Cfg.LatestVersion} 已发布" &
+                                   If(Force, "（强制更新，不更新无法启动游戏）", "")
+            LabUpdateStatus.Foreground = If(Force, New SolidColorBrush(Color.FromRgb(214, 48, 49)),
+                                            CType(FindResource("ColorBrush1"), Brush))
+            LabUpdateChangelog.Text = If(Cfg.Changelog, "")
+            LabUpdateChangelog.Visibility = (Not String.IsNullOrWhiteSpace(Cfg.Changelog)).ToVisibility
+            BtnCheckUpdate.Text = "立即更新"
+            BtnCheckUpdate.ColorType = If(Force, MyButton.ColorState.Red, MyButton.ColorState.Highlight)
+        Else
+            LabUpdateStatus.Text = $"当前版本 v{NeoLBuildVersion}，已是最新版本"
+            LabUpdateStatus.Foreground = CType(FindResource("ColorBrush1"), Brush)
+            LabUpdateChangelog.Visibility = Visibility.Collapsed
+            BtnCheckUpdate.Text = "检查更新"
+            BtnCheckUpdate.ColorType = MyButton.ColorState.Highlight
+        End If
+    End Sub
+
+    Private Async Sub BtnCheckUpdate_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnCheckUpdate.Click
+        If NeoLHasLauncherUpdate() Then
+            NeoLStartSelfUpdate()
+            Return
+        End If
+        BtnCheckUpdate.IsEnabled = False
+        LabUpdateStatus.Text = $"当前版本 v{NeoLBuildVersion}，正在检查更新……"
+        Try
+            Await ModNeoL.EnsureRemoteConfigAsync(True)
+        Catch ex As Exception
+            Logger.Warn(ex, "检查更新拉取远端配置失败")
+        Finally
+            BtnCheckUpdate.IsEnabled = True
+            UpdateBanner()
+            RefreshUpdateCard()
+        End Try
     End Sub
 
     Private Sub UpdateAnnouncementCard()

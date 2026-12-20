@@ -111,6 +111,18 @@
 
             </StackPanel>
 
+            <!-- 检查更新小卡：固定在卡片区最下面，不参与新人/老人排序 -->
+            <local:MyCard x:Name="CardUpdate" Margin="0,0,0,15" Title="检查更新">
+                <StackPanel Margin="25,40,25,20">
+                    <TextBlock x:Name="LabUpdateStatus" Text="当前版本" Foreground="{DynamicResource ColorBrush1}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="LabUpdateChangelog" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
+                               TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed" />
+                    <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                        <local:MyButton x:Name="BtnCheckUpdate" Height="35" MinWidth="130" Padding="15,0" Text="检查更新" ColorType="Highlight" />
+                    </StackPanel>
+                </StackPanel>
+            </local:MyCard>
+
             <local:MyCard Margin="0,0,0,15" Title="启动日志" x:Name="PanLog">
                 <local:MyTextBox x:Name="LabLog" Margin="15,34,15,13" Padding="0,4" IsReadOnly="True" IsUndoEnabled="False"
                          AcceptsReturn="True" TextWrapping="Wrap" BorderThickness="0" HasBackground="False"

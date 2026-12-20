@@ -17,8 +17,9 @@ Public Module ModNeoL
     ''' 确保远端配置已加载（直连拉取，失败读缓存/默认值，永不抛异常）。
     ''' 多次调用共用同一次加载；配置更新后通过 RemoteConfig.Updated 事件通知界面。
     ''' </summary>
-    Public Async Function EnsureRemoteConfigAsync() As Task
+    Public Async Function EnsureRemoteConfigAsync(Optional ForceReload As Boolean = False) As Task
         SyncLock RemoteConfigLock
+            If ForceReload Then RemoteConfigLoadTask = Nothing
             If RemoteConfigLoadTask Is Nothing Then
                 Dim CacheDir As String = PathTemp & "Cache"
                 Try
