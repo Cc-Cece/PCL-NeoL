@@ -11,9 +11,13 @@ Public Class PageOtherNeoL
 
     Private ReadOnly PackSyncer As New PackSync()
     Private ReadOnly InviteVerifier As New InviteClient()
-    Private ReadOnly Voice As New VoiceClient()
+    '语音用全启动器唯一实例（主页语音卡与本页共用），不要在本页另建
+    Private ReadOnly Property Voice As VoiceClient
+        Get
+            Return ModNeoL.Voice
+        End Get
+    End Property
     Private ReadOnly HotkeyHook As New GlobalHotkeyHook(GlobalHotkeyHook.VkF8)
-    Private SyncCts As CancellationTokenSource
 
     Private Shared ReadOnly BrushIdle As New SolidColorBrush(Color.FromRgb(&H9E, &H9E, &H9E))
     Private Shared ReadOnly BrushSpeaking As New SolidColorBrush(Color.FromRgb(&H2E, &HCC, &H71))
@@ -73,47 +77,44 @@ Public Class PageOtherNeoL
 
 #Region "整合包同步"
 
-    Private Function ResolveTargetGameDir() As String
-        If McInstanceSelected IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(McInstanceSelected.PathIndie) Then
-            Return McInstanceSelected.PathIndie
-        End If
-        Return McFolderSelected
-    End Function
-
     Private Sub RefreshTargetDirLabel()
-        Dim Dir As String = ResolveTargetGameDir()
-        LabPackDir.Text = If(String.IsNullOrWhiteSpace(Dir), "未检测到游戏文件夹", Dir)
-        LabPackDir.ToolTip = LabPackDir.Text
+        Dim Dir As String = GetNeoLInstanceFolder()
+        LabPackDir.Text = If(IsPackInstalled(), Dir, Dir & "（尚未安装，同步时自动安装）")
+        LabPackDir.ToolTip = Dir
     End Sub
 
-    Private Async Sub RefreshManifestAsync()
+    Private Async Function RefreshManifestAsync() As Task
         If IsManifestRefreshing Then Return
         IsManifestRefreshing = True
         Try
             BtnPackRefresh.IsEnabled = False
             LabPackVersion.Text = "正在获取..."
+            LabPackStatus.Text = "正在获取整合包清单..."
             Dim Manifest As PackManifest = Await PackSyncer.FetchManifestAsync()
             ApplyManifestInfo(Manifest)
         Catch ex As Exception
             Logger.Warn(ex, "刷新整合包清单失败")
             LabPackVersion.Text = "获取失败（可离线启动）"
+            LabPackStatus.Text = "获取清单失败，已保留本地版本（可离线启动）"
         Finally
             IsManifestRefreshing = False
             BtnPackRefresh.IsEnabled = Not IsSyncRunning
         End Try
-    End Sub
+    End Function
 
     Private Sub ApplyManifestInfo(Manifest As PackManifest)
-        Dim TargetDir As String = ResolveTargetGameDir()
-        Dim LocalState As PackLocalState = PackSyncer.LoadLocalState(TargetDir)
+        Dim LocalState As PackLocalState = PackSyncer.LoadLocalState(GetNeoLInstanceFolder())
         Dim LocalVerText As String = If(String.IsNullOrWhiteSpace(LocalState.PackVersion), "未同步", "v" & LocalState.PackVersion)
 
         If Manifest Is Nothing Then
             LabPackVersion.Text = $"远端不可达（本地：{LocalVerText}）"
+            LabPackStatus.Text = $"获取清单失败，已保留本地版本（本地：{LocalVerText}，可离线启动）"
             Return
         End If
 
         LabPackVersion.Text = $"v{Manifest.PackVersion}（本地：{LocalVerText}）"
+        '刷新成功后必须更新状态文字，否则会一直停在 FetchManifestAsync 上报的“正在获取整合包清单...”
+        LabPackStatus.Text = $"清单已刷新：远端 v{Manifest.PackVersion}，本地 {LocalVerText}"
         Dim LoaderText As String = If(Manifest.Loader IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Manifest.Loader.Type),
                                       $"{Manifest.Loader.Type} {Manifest.Loader.Version}", "原版")
         Dim ServerText As String = If(Manifest.Server IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Manifest.Server.Address),
@@ -127,30 +128,31 @@ Public Class PageOtherNeoL
     Private Async Sub BtnPackSync_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnPackSync.Click
         If IsSyncRunning Then Return
 
-        Dim TargetDir As String = ResolveTargetGameDir()
-        If String.IsNullOrWhiteSpace(TargetDir) Then
-            Hint("请先在启动页选择一个有效的 Minecraft 文件夹", HintType.Red)
-            Return
-        End If
-
         IsSyncRunning = True
         BtnPackSync.IsEnabled = False
         BtnPackRefresh.IsEnabled = False
         BtnPackSync.Text = "同步中..."
         SetPackProgress(0)
 
-        SyncCts?.Dispose()
-        SyncCts = New CancellationTokenSource()
-
         Try
-            Dim Result As PackSyncResult = Await PackSyncer.SyncAsync(TargetDir, SyncCts.Token)
-            ApplyManifestInfo(Result.Manifest)
-            LabPackStatus.Text = Result.Message
-            If Result.Success Then
+            '一键同步：装 Minecraft + Fabric「森域长物」实例 + 模组 + 服务器预置 + 设为选中版本
+            Dim LastStatus As String = ""
+            Dim Ok As Boolean = Await SyncAllAsync(
+                Sub(Text, Ratio)
+                    LastStatus = Text
+                    RunInUi(Sub()
+                                LabPackStatus.Text = Text
+                                If Ratio >= 0 Then SetPackProgress(Ratio)
+                            End Sub)
+                End Sub)
+            RefreshTargetDirLabel()
+            Await RefreshManifestAsync()
+            If LastStatus <> "" Then LabPackStatus.Text = LastStatus
+            If Ok Then
                 SetPackProgress(1)
-                Hint(Result.Message, HintType.Green)
+                Hint("森域长物同步完成，已设为当前选中版本", HintType.Green)
             Else
-                Hint(Result.Message, HintType.Red)
+                Hint("同步未完成，详见状态文字", HintType.Red)
             End If
         Catch ex As Exception
             Logger.Warn(ex, "同步整合包异常")
@@ -441,15 +443,9 @@ Public Class PageOtherNeoL
 #End Region
 
     ''' <summary>
-    ''' 程序退出时释放全局键盘钩子、语音连接及同步任务。
+    ''' 程序退出时释放全局键盘钩子与语音连接（语音为全启动器唯一实例，仅退出时释放）。
     ''' </summary>
     Public Sub Cleanup()
-        Try
-            SyncCts?.Cancel()
-            SyncCts?.Dispose()
-            SyncCts = Nothing
-        Catch
-        End Try
         Try
             HotkeyHook.Dispose()
         Catch

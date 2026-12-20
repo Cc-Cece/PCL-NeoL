@@ -608,7 +608,8 @@ Finish:
         FrmMain.PageChange(FormMain.PageType.InstanceSelect)
     End Sub
     '启动按钮
-    Public Sub LaunchButtonClick() Handles BtnLaunch.Click
+    Private IsNeoLLaunchChecking As Boolean = False
+    Public Async Sub LaunchButtonClick() Handles BtnLaunch.Click
         If McLaunchLoader.State = LoadState.Loading OrElse Not BtnLaunch.IsEnabled OrElse
             (FrmMain.PageRight IsNot Nothing AndAlso FrmMain.PageRight.PageState <> MyPageRight.PageStates.ContentStay AndAlso FrmMain.PageRight.PageState <> MyPageRight.PageStates.ContentEnter) Then Return
         '愚人节处理
@@ -624,11 +625,69 @@ Finish:
         End If
         '实际的启动
         If BtnLaunch.Text = "启动游戏" Then
-            McLaunchStart()
+            If IsNeoLLaunchChecking Then Return
+            IsNeoLLaunchChecking = True
+            Try
+                If Await NeoLPreLaunchCheckAsync() Then McLaunchStart()
+            Finally
+                IsNeoLLaunchChecking = False
+            End Try
         ElseIf BtnLaunch.Text = "下载游戏" Then
             FrmMain.PageChange(FormMain.PageType.Download, FormMain.PageSubType.DownloadInstall)
         End If
     End Sub
+    ''' <summary>
+    ''' 森域长物开始游戏前检测：预置服务器条目（远端地址变更时同步），
+    ''' 有整合包更新时弹窗（强制更新只剩更新按钮）；非森域长物实例不检测，断网放行。
+    ''' 返回是否继续启动。
+    ''' </summary>
+    Private Async Function NeoLPreLaunchCheckAsync() As Task(Of Boolean)
+        If Not IsNeoLInstanceSelected() Then Return True
+        Try
+            BtnLaunch.IsEnabled = False
+            BtnLaunch.Text = "正在检查更新"
+            '先拉远端配置再预置服务器条目，保证地址是最新的；断网时用缓存/默认值
+            Try
+                Await ModNeoL.EnsureRemoteConfigAsync()
+            Catch ex As Exception
+                Logger.Warn(ex, "启动前拉取远端配置失败，使用已有配置")
+            End Try
+            EnsureNeoLServerEntry()
+
+            Dim Info As PackUpdateInfo = Await CheckPackUpdateAsync()
+            If Not Info.HasUpdate Then Return True
+
+            Dim LocalVersion As String = GetLocalPackVersion()
+            Dim LocalText As String = If(LocalVersion = "", "未同步", "v" & LocalVersion)
+            Dim Choice As Integer
+            If Info.Force Then
+                Choice = MyMsgBox($"森域长物整合包有强制更新（本地 {LocalText} → 远端 v{Info.LatestVersion}），更新后才能启动游戏。",
+                                  "整合包强制更新", "立即更新并启动", ForceWait:=True)
+                If Choice <> 1 Then Return False
+            Else
+                Choice = MyMsgBox($"森域长物整合包有更新（本地 {LocalText} → 远端 v{Info.LatestVersion}）。",
+                                  "整合包更新", "立即更新并启动", "直接启动")
+                If Choice = 2 Then Return True
+                If Choice <> 1 Then Return False
+            End If
+
+            Hint("正在更新森域长物整合包，完成后自动启动游戏...", HintType.Blue)
+            Dim Updated As Boolean = Await SyncAllAsync(
+                Sub(Text, Ratio) Logger.Info("[NeoL同步] " & Text))
+            If Updated Then
+                Hint("整合包更新完成，正在启动游戏", HintType.Green)
+                Return True
+            End If
+            Hint("整合包更新未完成，已取消启动（可再次点击开始游戏选择直接启动）", HintType.Red)
+            Return False
+        Catch ex As Exception
+            Logger.Warn(ex, "森域长物启动前更新检测失败，放行启动")
+            Return True
+        Finally
+            BtnLaunch.Text = "启动游戏"
+            BtnLaunch.IsEnabled = True
+        End Try
+    End Function
     Private BtnLaunchState As Integer = 0
     Private BtnLaunchInstance As McInstance = Nothing
     Public Sub RefreshButtonsUI() Handles BtnLaunch.Loaded
