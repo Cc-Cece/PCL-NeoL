@@ -44,8 +44,19 @@
                                 </Grid>
                             </Border>
                             <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                                <local:MyButton x:Name="BtnDownload" Height="35" MinWidth="130" Padding="15,0" Text="一键下载" ColorType="Highlight" />
+                                <local:MyButton x:Name="BtnPresetFull" Height="32" MinWidth="105" Padding="13,0" Text="完整版" />
+                                <local:MyButton x:Name="BtnPresetLite" Height="32" MinWidth="105" Padding="13,0" Margin="10,0,0,0" Text="轻量版" />
+                                <local:MyButton x:Name="BtnPackOptions" Height="32" MinWidth="105" Padding="13,0" Margin="10,0,0,0" Text="自定义选项" />
                             </StackPanel>
+                            <TextBlock x:Name="LabPackPreset" Text="" FontSize="12" Foreground="{StaticResource ColorBrushGray2}"
+                                       TextWrapping="Wrap" Margin="0,8,0,0" />
+                            <StackPanel x:Name="PanPackOptions" Margin="0,6,0,0" Visibility="Collapsed" />
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                <local:MyButton x:Name="BtnDownload" Height="35" MinWidth="130" Padding="15,0" Text="一键下载" ColorType="Highlight" />
+                                <local:MyButton x:Name="BtnRestorePreset" Height="35" MinWidth="105" Padding="13,0" Margin="10,0,0,0" Text="恢复预设" Visibility="Collapsed" />
+                            </StackPanel>
+                            <TextBlock Text="模组选型基于 Aer晨QwQ 的 AC26.3 基础整合包" FontSize="11"
+                                       Foreground="{StaticResource ColorBrushGray3}" Margin="0,10,0,0" />
                         </StackPanel>
                         <!-- 老人折叠状态：一行状态 + 检查更新 -->
                         <Grid x:Name="PanDownloadLine" Margin="25,38,25,18" Visibility="Collapsed">

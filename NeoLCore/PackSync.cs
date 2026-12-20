@@ -72,6 +72,26 @@ namespace NeoLCore
 
         [JsonProperty("category")]
         public string Category { get; set; } = string.Empty;
+
+        /// <summary>模组唯一标识（两预设+可选分类用），旧清单无此字段。</summary>
+        [JsonProperty("id")]
+        public string Id { get; set; } = string.Empty;
+
+        [JsonProperty("name")]
+        public string Name { get; set; } = string.Empty;
+
+        /// <summary>core 定死 / decor 装饰 / scenery 风景沉浸 / building 建筑生电 / extra 额外增强。</summary>
+        [JsonProperty("group")]
+        public string Group { get; set; } = string.Empty;
+
+        [JsonProperty("presetFull")]
+        public bool PresetFull { get; set; }
+
+        [JsonProperty("presetLite")]
+        public bool PresetLite { get; set; }
+
+        [JsonProperty("note")]
+        public string Note { get; set; } = string.Empty;
     }
 
     public sealed class PackConfigEntry
@@ -239,7 +259,15 @@ namespace NeoLCore
         /// <summary>
         /// 将指定游戏目录同步至远端清单版本。失败时保留旧版文件，绝不抛出未捕获异常。
         /// </summary>
-        public async Task<PackSyncResult> SyncAsync(string gameDir, CancellationToken cancellationToken = default)
+        public Task<PackSyncResult> SyncAsync(string gameDir, CancellationToken cancellationToken = default)
+            => SyncAsync(gameDir, null, cancellationToken);
+
+        /// <summary>
+        /// 按用户选择同步：selectedIds 为要安装的模组 id 集合（core 组始终安装，
+        /// 无 id 的旧清单条目始终安装）；未选中的受管模组会被清理，用户自加模组不动。
+        /// selectedIds 为 null 时全部安装。
+        /// </summary>
+        public async Task<PackSyncResult> SyncAsync(string gameDir, ISet<string>? selectedIds, CancellationToken cancellationToken = default)
         {
             var result = new PackSyncResult();
             try
@@ -271,6 +299,10 @@ namespace NeoLCore
                 {
                     if (f == null || string.IsNullOrWhiteSpace(f.Path) || string.IsNullOrWhiteSpace(f.Url))
                         continue;
+                    if (selectedIds != null && !string.IsNullOrWhiteSpace(f.Id) &&
+                        !string.Equals(f.Group, "core", StringComparison.OrdinalIgnoreCase) &&
+                        !selectedIds.Contains(f.Id))
+                        continue; //未选中：不装，且不在 currentManifestPaths 中，旧受管文件会被清理
 
                     items.Add(new SyncTarget
                     {

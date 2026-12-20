@@ -15,6 +15,8 @@ Public Class PageLaunchRight
     Private HasPackUpdate As Boolean = False
     Private IsPackUpdateChecked As Boolean = False
     Private LatestPackVersion As String = ""
+    Private PackManifestCache As PackManifest = Nothing
+    Private IsBuildingPackOptions As Boolean = False
 
     Private Sub Init() Handles Me.Loaded
         PanBack.ScrollToHome()
@@ -34,6 +36,7 @@ Public Class PageLaunchRight
         '先用当前配置（默认值/缓存）渲染，再异步拉远端配置后刷新
         RenderAll()
         LoadRemoteConfigAsync()
+        LoadPackManifestAsync()
         CheckPackUpdateAsync()
     End Sub
 
@@ -218,6 +221,127 @@ Public Class PageLaunchRight
         End If
         BtnDownload.IsEnabled = True
         BtnDownloadLine.IsEnabled = True
+        UpdatePresetUi()
+    End Sub
+
+
+    ''' <summary>拉清单供自定义选项渲染（失败不影响下载卡主体）。</summary>
+    Private Async Sub LoadPackManifestAsync()
+        Try
+            Dim Manifest = Await New PackSync().FetchManifestAsync()
+            If Manifest IsNot Nothing Then
+                PackManifestCache = Manifest
+                UpdatePresetUi()
+                If PanPackOptions.Visibility = Visibility.Visible Then BuildPackOptions()
+            End If
+        Catch ex As Exception
+            Logger.Warn(ex, "拉取整合包清单渲染自定义选项失败")
+        End Try
+    End Sub
+
+    Private Sub UpdatePresetUi()
+        Dim Preset As String = ModNeoLPack.EffectivePreset()
+        BtnPresetFull.ColorType = If(Preset = ModNeoLPack.PresetFull AndAlso Not ModNeoLPack.IsCustom(),
+                                     MyButton.ColorState.Highlight, MyButton.ColorState.Normal)
+        BtnPresetLite.ColorType = If(Preset = ModNeoLPack.PresetLite AndAlso Not ModNeoLPack.IsCustom(),
+                                     MyButton.ColorState.Highlight, MyButton.ColorState.Normal)
+        BtnRestorePreset.Visibility = ModNeoLPack.IsCustom().ToVisibility
+        Dim PresetName As String = If(Preset = ModNeoLPack.PresetFull, "完整版", "轻量版")
+        Dim Source As String = If(ModNeoLPack.ManualPreset() <> "", "手动选择", "按本机配置自动推荐（内存与核心数）")
+        Dim SizeText As String = If(PackManifestCache Is Nothing, "",
+                                    $"，约 {ModNeoLPack.SizeText(ModNeoLPack.SelectedSize(PackManifestCache))}")
+        LabPackPreset.Text = If(ModNeoLPack.IsCustom(),
+                                $"当前：自定义（基于{PresetName}）{SizeText}，点「恢复预设」还原",
+                                $"当前：{PresetName}（{Source}）{SizeText}")
+    End Sub
+
+    Private Sub BtnPresetFull_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnPresetFull.Click
+        ModNeoLPack.SetPreset(ModNeoLPack.PresetFull)
+        OnPackSelectionChanged()
+    End Sub
+
+    Private Sub BtnPresetLite_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnPresetLite.Click
+        ModNeoLPack.SetPreset(ModNeoLPack.PresetLite)
+        OnPackSelectionChanged()
+    End Sub
+
+    Private Sub BtnRestorePreset_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnRestorePreset.Click
+        ModNeoLPack.RestorePreset()
+        OnPackSelectionChanged()
+    End Sub
+
+    Private Sub BtnPackOptions_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnPackOptions.Click
+        Dim Show As Boolean = PanPackOptions.Visibility <> Visibility.Visible
+        PanPackOptions.Visibility = Show.ToVisibility
+        BtnPackOptions.Text = If(Show, "收起选项", "自定义选项")
+        If Show Then
+            If PackManifestCache Is Nothing Then
+                PanPackOptions.Children.Clear()
+                PanPackOptions.Children.Add(New TextBlock With {
+                    .Text = "正在获取模组清单……", .Margin = New Thickness(0, 6, 0, 0)})
+                LoadPackManifestAsync()
+            Else
+                BuildPackOptions()
+            End If
+        End If
+    End Sub
+
+    ''' <summary>选择变化后：刷新预设显示与选项勾选，已装时提示需同步应用。</summary>
+    Private Sub OnPackSelectionChanged()
+        UpdatePresetUi()
+        If PanPackOptions.Visibility = Visibility.Visible AndAlso PackManifestCache IsNot Nothing Then BuildPackOptions()
+        If ModNeoL.IsVeteran() AndAlso Not IsSyncing Then
+            HasPackUpdate = True
+            UpdateDownloadCard()
+            RenderCardOrder()
+            Hint("选择已保存，点「立即更新」同步增删模组", HintType.Blue)
+        End If
+    End Sub
+
+    Private Sub BuildPackOptions()
+        If PackManifestCache Is Nothing OrElse IsBuildingPackOptions Then Return
+        IsBuildingPackOptions = True
+        Try
+            PanPackOptions.Children.Clear()
+            For Each Group In New String() {"scenery", "building", "decor", "extra"}
+                Dim Entries = PackManifestCache.Files.Where(
+                    Function(F) F IsNot Nothing AndAlso String.Equals(F.Group, Group, StringComparison.OrdinalIgnoreCase)).ToList()
+                If Entries.Count = 0 Then Continue For
+                Dim GroupSize As Long = Entries.Sum(Function(F) F.Size)
+                Dim AllOn As Boolean = Entries.All(Function(F) ModNeoLPack.IsSelected(F))
+                Dim GroupCheck As New MyCheckBox With {
+                    .Text = $"{ModNeoLPack.GroupName(Group)}（整组，{ModNeoLPack.SizeText(GroupSize)}）",
+                    .Checked = AllOn, .Height = 26, .Margin = New Thickness(0, 10, 0, 2)}
+                Dim CapturedGroup As String = Group
+                AddHandler GroupCheck.Change,
+                    Sub(Sender, User)
+                        If Not User OrElse IsBuildingPackOptions Then Return
+                        ModNeoLPack.SetGroupSelected(PackManifestCache, CapturedGroup, GroupCheck.Checked)
+                        OnPackSelectionChanged()
+                    End Sub
+                PanPackOptions.Children.Add(GroupCheck)
+                For Each Entry In Entries
+                    Dim Note As String = If(String.IsNullOrWhiteSpace(Entry.Note), "", $"，{Entry.Note}")
+                    Dim Check As New MyCheckBox With {
+                        .Text = $"{Entry.Name}（{ModNeoLPack.SizeText(Entry.Size)}{Note}）",
+                        .Checked = ModNeoLPack.IsSelected(Entry), .Height = 24,
+                        .Margin = New Thickness(24, 0, 0, 0)}
+                    Dim CapturedId As String = Entry.Id
+                    AddHandler Check.Change,
+                        Sub(Sender, User)
+                            If Not User OrElse IsBuildingPackOptions Then Return
+                            ModNeoLPack.SetModSelected(PackManifestCache, CapturedId, Check.Checked)
+                            OnPackSelectionChanged()
+                        End Sub
+                    PanPackOptions.Children.Add(Check)
+                Next
+            Next
+            PanPackOptions.Children.Add(New TextBlock With {
+                .Text = "核心优化/功能/语音与前置定死不可关；光影装但默认不启用光影包。改动点「立即更新」后增量增删，自加模组不受影响。",
+                .FontSize = 11, .TextWrapping = TextWrapping.Wrap, .Margin = New Thickness(0, 10, 0, 0)})
+        Finally
+            IsBuildingPackOptions = False
+        End Try
     End Sub
 
     Private Async Sub CheckPackUpdateAsync()

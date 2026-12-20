@@ -1,7 +1,8 @@
 {
-  "packVersion": "1.0.0",
-  "updatedAt": "2026-12-20T01:10:29+08:00",
-  "changelog": "首版：Minecraft 26.3 纯客户端优化包（Sodium/Lithium/FerriteCore/Krypton/EntityCulling/ImmediatelyFast/IMBlocker/Fabric API），模组直链 Modrinth 官方 CDN。注意：Krypton 为客户端单装、经 Velocity 进服兼容性待实测，异常则下版移除。",
+  "packVersion": "2.0.0",
+  "updatedAt": "2026-12-20T15:33:53+08:00",
+  "changelog": "整合包 2.0：基于 Aer晨QwQ AC26.3 选型，完整版/轻量版两预设+可选分类（风景沉浸/建筑生电/额外增强），按电脑配置自动推荐，可自定义勾选。模组直链 Modrinth 官方 CDN。星光 ScalableLux 与更好的进度暂无 26.3 正式版，未收录。",
+  "credit": "模组选型基于 Aer晨QwQ 的 AC26.3 基础整合包",
   "minecraft": "26.3",
   "loader": {
     "type": "fabric",
@@ -13,6 +14,12 @@
   },
   "files": [
     {
+      "id": "sodium",
+      "name": "钠 Sodium",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
       "path": "mods/sodium.jar",
       "url": "https://cdn.modrinth.com/data/AANobbMI/versions/WpLMZKBh/sodium-fabric-0.9.4%2Bmc26.3.jar",
       "sha256": "eaabe835d00c45d27fecdaeb41f4a1d8b2152882619f8732b0f4a8c79667462f",
@@ -27,6 +34,12 @@
       }
     },
     {
+      "id": "lithium",
+      "name": "锂 Lithium",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
       "path": "mods/lithium.jar",
       "url": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/W9og9eYF/lithium-fabric-0.26.6%2Bmc26.3.jar",
       "sha256": "1105ac94bed633f32e5d79de00139dd2425dca322ba6da74550aceaa889695af",
@@ -41,34 +54,12 @@
       }
     },
     {
-      "path": "mods/ferritecore.jar",
-      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
-      "sha256": "213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22",
-      "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584",
-      "size": 72677,
-      "category": "mod",
-      "modrinth": {
-        "project": "ferrite-core",
-        "version": "9.0.0-fabric",
-        "versionId": "d5ddUdiB",
-        "filename": "ferritecore-9.0.0-fabric.jar"
-      }
-    },
-    {
-      "path": "mods/krypton.jar",
-      "url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/UugdIYJw/krypton-0.3.2.jar",
-      "sha256": "0b4a648b9c2f048247f849712aff58b2bac5b27b60c0072bb6bf493ad8b79fef",
-      "sha512": "d1d57ebd41395b75b01f130cd9503eb8d208212424a399ff9f367f50be8fbc1c6472442b33c686e777c3148f6a609520e8fb732c755157c358cb207fd4d1123a",
-      "size": 268849,
-      "category": "mod",
-      "modrinth": {
-        "project": "krypton",
-        "version": "0.3.2",
-        "versionId": "UugdIYJw",
-        "filename": "krypton-0.3.2.jar"
-      }
-    },
-    {
+      "id": "entityculling",
+      "name": "实体渲染优化",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
       "path": "mods/entityculling.jar",
       "url": "https://cdn.modrinth.com/data/NNAgCjsB/versions/GhNW7PQ9/entityculling-fabric-1.12.3-mc26.3.jar",
       "sha256": "dc282418f8204027b2b5e9ff803b392e45e8739c864c2928260708c731c5808f",
@@ -83,6 +74,52 @@
       }
     },
     {
+      "id": "ferritecore",
+      "name": "FerriteCore 内存优化",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/ferritecore.jar",
+      "url": "https://cdn.modrinth.com/data/uXXizFIs/versions/d5ddUdiB/ferritecore-9.0.0-fabric.jar",
+      "sha256": "213966c72ed967acc7392beb28a866fba301ff56b9976c2e7801c2db7de6bf22",
+      "sha512": "d81fa97e11784c19d42f89c2f433831d007603dd7193cee45fa177e4a6a9c52b384b198586e04a0f7f63cd996fed713322578bde9a8db57e1188854ae5cbe584",
+      "size": 72677,
+      "category": "mod",
+      "modrinth": {
+        "project": "ferrite-core",
+        "version": "9.0.0-fabric",
+        "versionId": "d5ddUdiB",
+        "filename": "ferritecore-9.0.0-fabric.jar"
+      }
+    },
+    {
+      "id": "krypton",
+      "name": "Krypton 网络优化",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/krypton.jar",
+      "url": "https://cdn.modrinth.com/data/fQEb0iXm/versions/UugdIYJw/krypton-0.3.2.jar",
+      "sha256": "0b4a648b9c2f048247f849712aff58b2bac5b27b60c0072bb6bf493ad8b79fef",
+      "sha512": "d1d57ebd41395b75b01f130cd9503eb8d208212424a399ff9f367f50be8fbc1c6472442b33c686e777c3148f6a609520e8fb732c755157c358cb207fd4d1123a",
+      "size": 268849,
+      "category": "mod",
+      "modrinth": {
+        "project": "krypton",
+        "version": "0.3.2",
+        "versionId": "UugdIYJw",
+        "filename": "krypton-0.3.2.jar"
+      }
+    },
+    {
+      "id": "immediatelyfast",
+      "name": "ImmediatelyFast 界面优化",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
       "path": "mods/immediatelyfast.jar",
       "url": "https://cdn.modrinth.com/data/5ZwdcRci/versions/T5V2fmpY/ImmediatelyFast-Fabric-1.17.2%2B26.3.jar",
       "sha256": "8a352b89a4c855203dc6e541242e545519b3963947c78b9dc312bbd2fecc898b",
@@ -97,6 +134,352 @@
       }
     },
     {
+      "id": "modernfix",
+      "name": "现代化修复 ModernFix",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/modernfix.jar",
+      "url": "https://cdn.modrinth.com/data/TjSm1wrD/versions/SNAb2xVu/modernfix-5.27.21-build.2.jar",
+      "sha256": "9b87dbcbed2a0daae939b82613648c2fc498b7fb73ac88534057bcb29cee2486",
+      "sha512": "d2d2513014bf923e659424e79dceda83c34d1a5e0e113c19d6e40e614a0e62ea390b81c30d849d4fa56c892f85aa630674cf2f9ac4754193ce4d10c5e53bcc95",
+      "size": 1180607,
+      "category": "mod",
+      "modrinth": {
+        "project": "modernfix-mvus",
+        "version": "5.27.21-build.2",
+        "versionId": "SNAb2xVu",
+        "filename": "modernfix-5.27.21-build.2.jar"
+      }
+    },
+    {
+      "id": "cull-leaves",
+      "name": "树叶优化",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/cull-leaves.jar",
+      "url": "https://cdn.modrinth.com/data/GNxdLCoP/versions/jqOVPlQ8/cullleaves-fabric-4.1.2%2B26.3.jar",
+      "sha256": "b8ae4780181512888d4b7fc0f56ed60fd521b9ca17df2713a8b9a77d01b73e20",
+      "sha512": "8cc1c814dd2c293138cb4f8bedcac8bb531fab2056ed64da85363ad26edd4172691bb16b3735c443306ba8480d2000629ae6f6713d4a76807a3460a6ac38da80",
+      "size": 94210,
+      "category": "mod",
+      "modrinth": {
+        "project": "cull-leaves",
+        "version": "4.1.2+26.3-fabric",
+        "versionId": "jqOVPlQ8",
+        "filename": "cullleaves-fabric-4.1.2+26.3.jar"
+      }
+    },
+    {
+      "id": "sodium-extra",
+      "name": "钠扩展",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/sodium-extra.jar",
+      "url": "https://cdn.modrinth.com/data/PtjYWJkn/versions/x7dhlTg5/sodium-extra-fabric-0.9.7%2Bmc26.3.jar",
+      "sha256": "c36a08cc9a5b1cab3c0063236e422491c4948ecfd70694eebc504a456dc49488",
+      "sha512": "2cd810b93308e3bf9e52276131315d2a887c1c7bf4767581c58e37863171794e67a48d4eb097b21a310ecd93ab544b32ecda1ac5438b0fc1c33ffa2a40fbb0fc",
+      "size": 483057,
+      "category": "mod",
+      "modrinth": {
+        "project": "sodium-extra",
+        "version": "mc26.3-0.9.7+fabric",
+        "versionId": "x7dhlTg5",
+        "filename": "sodium-extra-fabric-0.9.7+mc26.3.jar"
+      }
+    },
+    {
+      "id": "reeses-sodium-options",
+      "name": "Reese 钠界面",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/reeses-sodium-options.jar",
+      "url": "https://cdn.modrinth.com/data/Bh37bMuy/versions/4J9doNaF/reeses-sodium-options-fabric-2.2.9%2Bmc26.3.jar",
+      "sha256": "cd4fee8282aedcd0b290913515df91e66abfe44b522719bc04bded1a4e5d7158",
+      "sha512": "06b52e1227c9ba98c99675aa499a74e327017283a5dbac2a45fe3c38b603dac24aa3593902181c5fd86f26c4c83733db740a7b616d13bcfb40ba7226366d60c6",
+      "size": 269171,
+      "category": "mod",
+      "modrinth": {
+        "project": "reeses-sodium-options",
+        "version": "mc26.3-2.2.9+fabric",
+        "versionId": "4J9doNaF",
+        "filename": "reeses-sodium-options-fabric-2.2.9+mc26.3.jar"
+      }
+    },
+    {
+      "id": "xaeros-minimap",
+      "name": "Xaero 小地图",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/xaeros-minimap.jar",
+      "url": "https://cdn.modrinth.com/data/1bokaNcj/versions/nlWMQvIZ/xaerominimap-fabric-26.3-26.6.3.jar",
+      "sha256": "9c64b1a54878c656b487971419b261bd56932abf1265cc2ccd0af9496b9688ef",
+      "sha512": "e1d2c59576032afb0dbff284d5af99d2641964430f8540e7f49dfb393cad18769546e38d6a7d5e3387cd54e81a6a4b405a0837affceb06cb9e883481f6899710",
+      "size": 2233178,
+      "category": "mod",
+      "modrinth": {
+        "project": "xaeros-minimap",
+        "version": "fabric-26.3-26.6.3",
+        "versionId": "nlWMQvIZ",
+        "filename": "xaerominimap-fabric-26.3-26.6.3.jar"
+      }
+    },
+    {
+      "id": "xaeros-world-map",
+      "name": "Xaero 世界地图",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/xaeros-world-map.jar",
+      "url": "https://cdn.modrinth.com/data/NcUtCpym/versions/WcnIWnOg/xaeroworldmap-fabric-26.3-1.47.3.jar",
+      "sha256": "e38c243c589061288ce5be94b6deb5dc17db1daea8c1a4ff5f1ffbf633841580",
+      "sha512": "2ee42557b724817008e82161cc91ea103e7900301b7065ecd39d01e9c68f5726d0c7a58d7feec1170e39e4d3e0c617170c5c8232bb0c49d7c0bfae771d6a4815",
+      "size": 1488742,
+      "category": "mod",
+      "modrinth": {
+        "project": "xaeros-world-map",
+        "version": "fabric-26.3-1.47.3",
+        "versionId": "WcnIWnOg",
+        "filename": "xaeroworldmap-fabric-26.3-1.47.3.jar"
+      }
+    },
+    {
+      "id": "xaeroplus",
+      "name": "Xaero 玩家位置",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/xaeroplus.jar",
+      "url": "https://cdn.modrinth.com/data/EnPUzSTg/versions/cJTlqyrr/XaeroPlus-2.37.4%2Bfabric-26.3-WM1.47.3-MM26.6.3.jar",
+      "sha256": "22e64ce60f012a84798dadd25543ec52f54e3c5a380815a84edf62ae4fe59a55",
+      "sha512": "db2591bac518326f05aeab695fb605525d8d70799c31870aae8897fcb87646fc4e510d15938561b7a765251de700647c5c4d66dcc8cb67ebdbb4d2e69d9e6019",
+      "size": 8350817,
+      "category": "mod",
+      "modrinth": {
+        "project": "xaeroplus",
+        "version": "2.37.4+fabric-26.3",
+        "versionId": "cJTlqyrr",
+        "filename": "XaeroPlus-2.37.4+fabric-26.3-WM1.47.3-MM26.6.3.jar"
+      }
+    },
+    {
+      "id": "jei",
+      "name": "JEI 物品管理器",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/jei.jar",
+      "url": "https://cdn.modrinth.com/data/u6dRKJwZ/versions/s5IfQyC6/jei-26.3-fabric-31.24.0.132.jar",
+      "sha256": "6612199c35b0b195829f36814b209a749fe55047a4329fb7b4cf121927138f12",
+      "sha512": "5b23d4d79c29dff1f70bde3d3c71f1adcd9899c7cc5403446ad4af727f17372f3522eb4ee24c475d988a620bd393b8daba32a4d744bcc5522b13be705207f856",
+      "size": 7142239,
+      "category": "mod",
+      "modrinth": {
+        "project": "jei",
+        "version": "31.24.0.132",
+        "versionId": "s5IfQyC6",
+        "filename": "jei-26.3-fabric-31.24.0.132.jar"
+      }
+    },
+    {
+      "id": "jade",
+      "name": "玉 Jade",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/jade.jar",
+      "url": "https://cdn.modrinth.com/data/nvQzSEkH/versions/71CTWqdE/Jade-mc26.3-Fabric-26.3.5.jar",
+      "sha256": "4899d6c60afa2af859b3a7e0824d0ef6b404f26458f831e3d877faa36be9af1c",
+      "sha512": "2e7331e62eb6658268ae92dc42de8b469f50dd6c6a9d2546a6f649bae97c2cdfd8d4c1560948cf46269175d2c79c6c47a36a02685e39d476768d18fbb2a28703",
+      "size": 1092685,
+      "category": "mod",
+      "modrinth": {
+        "project": "jade",
+        "version": "26.3.5+fabric",
+        "versionId": "71CTWqdE",
+        "filename": "Jade-mc26.3-Fabric-26.3.5.jar"
+      }
+    },
+    {
+      "id": "appleskin",
+      "name": "苹果皮",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/appleskin.jar",
+      "url": "https://cdn.modrinth.com/data/EsAfCjCV/versions/PHjDtQay/appleskin-fabric-mc26.3-3.0.10.jar",
+      "sha256": "cb05087c39f0d860611aa1fae7cf63560214d1b71378a7c903c18dc370b5c3ce",
+      "sha512": "17d257af419b7530aa8617c2e8c0e4bbfabcf888f26655790e0188e7957e0bcd931f85f9a4c69fd27e889dee5082cf7b2b8741a14a6ed4425e9ef4bfe13a8b8c",
+      "size": 180194,
+      "category": "mod",
+      "modrinth": {
+        "project": "appleskin",
+        "version": "3.0.10+mc26.3",
+        "versionId": "PHjDtQay",
+        "filename": "appleskin-fabric-mc26.3-3.0.10.jar"
+      }
+    },
+    {
+      "id": "ok-zoomer",
+      "name": "视角缩放",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/ok-zoomer.jar",
+      "url": "https://cdn.modrinth.com/data/aXf2OSFU/versions/g9ICu3fu/ok_zoomer-19.0.0-beta.3.jar",
+      "sha256": "d5bfc58ee419db9806592a6ade149cd18ad7ba1cd4018a2823b14c2b3ac35b7f",
+      "sha512": "9ee0b6b8dc6a34d492ccb83d7021575a9023b4070d3db07ebb6bccac9ae1c766845cbb7a5ad2d633c5c59aa085387aba4f040c4a60444f1282f3f3809f26d3d2",
+      "size": 228610,
+      "category": "mod",
+      "modrinth": {
+        "project": "ok-zoomer",
+        "version": "19.0.0-beta.3",
+        "versionId": "g9ICu3fu",
+        "filename": "ok_zoomer-19.0.0-beta.3.jar"
+      }
+    },
+    {
+      "id": "lightweight-inventory-sorting",
+      "name": "轻量物品整理",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/lightweight-inventory-sorting.jar",
+      "url": "https://cdn.modrinth.com/data/JrrZfsph/versions/QaSD97DN/lightweight-inventory-sorting-1.1.7%2B26.3.jar",
+      "sha256": "253f14e9c7415cbca4e97a0c1017092bd8495cb96b4cef25d294b265218be50f",
+      "sha512": "41152ab137a60c80c0f949553fcd6c7388db14702dfb182e31526261dc2bb956e8d9de9d7436f21f3a040660667e5655fcbdcdb894fe82fb4cf063ab80e7ad08",
+      "size": 58563,
+      "category": "mod",
+      "modrinth": {
+        "project": "lightweight-inventory-sorting",
+        "version": "1.1.7+26.3",
+        "versionId": "QaSD97DN",
+        "filename": "lightweight-inventory-sorting-1.1.7+26.3.jar"
+      }
+    },
+    {
+      "id": "mouse-tweaks",
+      "name": "鼠标手势",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/mouse-tweaks.jar",
+      "url": "https://cdn.modrinth.com/data/aC3cM3Vq/versions/LeMuMhLv/MouseTweaks-fabric-mc26.3-2.31.jar",
+      "sha256": "7fa35df568c870c45fd144dc9a54139459ded823615dda32bc09d9025831e655",
+      "sha512": "61c011308b5d1d0b2163473cbbc1ad0f1b3ac873b77e3e9ff67ccb437a946fbe5f34077281ebd2b91647324969d319f6499ac4b319cfcb9ea027bac47a52c081",
+      "size": 74569,
+      "category": "mod",
+      "modrinth": {
+        "project": "mouse-tweaks",
+        "version": "26.3-2.31-fabric",
+        "versionId": "LeMuMhLv",
+        "filename": "MouseTweaks-fabric-mc26.3-2.31.jar"
+      }
+    },
+    {
+      "id": "continuity",
+      "name": "连接纹理",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/continuity.jar",
+      "url": "https://cdn.modrinth.com/data/1IjD5062/versions/Jt2sCWTQ/continuity-3.0.1%2B26.3.jar",
+      "sha256": "429fb0946118e86cce8ace8b57d07e1971088fb3f8115439bb0f2f12df14f511",
+      "sha512": "1ec1e3b2f73c26b19445d664822a8936e9076f4d8855a2ed5fac19786daa8da42da8fdc9526c4a53c227a82819a87ad8e73d5b4fc003f6519c50454c33014f04",
+      "size": 1002033,
+      "category": "mod",
+      "modrinth": {
+        "project": "continuity",
+        "version": "3.0.1+26.3",
+        "versionId": "Jt2sCWTQ",
+        "filename": "continuity-3.0.1+26.3.jar"
+      }
+    },
+    {
+      "id": "gamma-utils",
+      "name": "伽玛工具",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/gamma-utils.jar",
+      "url": "https://cdn.modrinth.com/data/wdLuzzEP/versions/23ioFWTR/Gamma-Utils-Fabric-3.2.3%2Bmc26.4.jar",
+      "sha256": "0dab240e8853f0073d4c34ad6e8e986ad22e4daa600c57890a4ad7e4a7d6fa49",
+      "sha512": "7be011d7dc04f1851f486027b76d3d9468179d553bcd00ad36c5cfb3b63a0fd60f6f02b16144b42ea5e4beadfa51e540d3e8dfea7f830b6a023ebb6016cc6c02",
+      "size": 105990,
+      "category": "mod",
+      "modrinth": {
+        "project": "gamma-utils",
+        "version": "3.2.3+Fabric",
+        "versionId": "23ioFWTR",
+        "filename": "Gamma-Utils-Fabric-3.2.3+mc26.4.jar"
+      }
+    },
+    {
+      "id": "skinrestorer",
+      "name": "皮肤恢复器",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/skinrestorer.jar",
+      "url": "https://cdn.modrinth.com/data/ghrZDhGW/versions/uPYFkQMi/skinrestorer-2.11.1%2B26.3-fabric.jar",
+      "sha256": "3e28e5551fc4963aea7c18b2355a23c7ab4f715d4816ce9550e21a453707cbe2",
+      "sha512": "5420ca98c018d4b1ef60329c983b8e73ccb034e29175a7660442ca2b24e706c64a15d0afa54a3dc55b188d67623e981aef5e61be36cc57d2fc11d6177b935d3b",
+      "size": 286794,
+      "category": "mod",
+      "modrinth": {
+        "project": "skinrestorer",
+        "version": "2.11.1+26.3-fabric",
+        "versionId": "uPYFkQMi",
+        "filename": "skinrestorer-2.11.1+26.3-fabric.jar"
+      }
+    },
+    {
+      "id": "chat-heads",
+      "name": "聊天头像",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/chat-heads.jar",
+      "url": "https://cdn.modrinth.com/data/Wb5oqrBJ/versions/9O2ZSOkh/chat_heads-1.3.3-fabric-26.3.jar",
+      "sha256": "bd19c42f17a263a9cc37c038770ceb9f7dcb31fcb00584672d3d0bd4c6503b6f",
+      "sha512": "8f6d3c42128ca54252090c5b5c06cf68c98c106b454aaec9dd94aa1ccd499fd2603b44d559f4ee9b8124c1eaf86233ba2290ba2f93d07480fe2e9fe3c534bfb5",
+      "size": 98703,
+      "category": "mod",
+      "modrinth": {
+        "project": "chat-heads",
+        "version": "1.3.3",
+        "versionId": "9O2ZSOkh",
+        "filename": "chat_heads-1.3.3-fabric-26.3.jar"
+      }
+    },
+    {
+      "id": "imblocker",
+      "name": "输入法修复",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
       "path": "mods/imblocker.jar",
       "url": "https://cdn.modrinth.com/data/WMDesFsZ/versions/ItyT6CSP/IMBlocker-7.3.4-fabric-26.1%2B.jar",
       "sha256": "b0467b36c08c4318a45592f61c8899c0b2ab5aa4eea9370fd7d929a577420c26",
@@ -111,6 +494,52 @@
       }
     },
     {
+      "id": "no-resource-pack-warnings",
+      "name": "禁用警告提示",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/no-resource-pack-warnings.jar",
+      "url": "https://cdn.modrinth.com/data/6xKUDQcB/versions/1RaYV3Oy/no-resource-pack-warnings-1.5.0.jar",
+      "sha256": "da30dbb376feaf817fe5911c6ec8e3ec4060cfa67a775b5636b68888ad96d4bd",
+      "sha512": "24677b11d1b0d85daec9efe7886f3d587f03b1449e0d5f9fe26264c4b9c0332ac9ccdd9b2c1a77a86015a2e6c236a53290ab8e1a42b1650a9c57f722f9103adf",
+      "size": 4356,
+      "category": "mod",
+      "modrinth": {
+        "project": "no-resource-pack-warnings",
+        "version": "1.5.0",
+        "versionId": "1RaYV3Oy",
+        "filename": "no-resource-pack-warnings-1.5.0.jar"
+      }
+    },
+    {
+      "id": "simple-voice-chat",
+      "name": "Simple Voice Chat 语音",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "与服务器 2.6.28 对应的 beta 版",
+      "path": "mods/simple-voice-chat.jar",
+      "url": "https://cdn.modrinth.com/data/9eGKb6K1/versions/6mgv79ZZ/voicechat-fabric-2.6.28%2B26.3.jar",
+      "sha256": "845938b6b9d6c73ecd97252fce303e1b30a883cee0fd1634681cff5a21c146f2",
+      "sha512": "51393686a3bb7a7f8c1aaec6d6a43add22e46e7c5ebe660e35b2e91bf4fc2c861f60106a9e64791aeacf54cf724cc9727e4b86b9e9f40568bfa5465ab0e72770",
+      "size": 5611486,
+      "category": "mod",
+      "modrinth": {
+        "project": "simple-voice-chat",
+        "version": "fabric-2.6.28+26.3",
+        "versionId": "6mgv79ZZ",
+        "filename": "voicechat-fabric-2.6.28+26.3.jar"
+      }
+    },
+    {
+      "id": "fabric-api",
+      "name": "Fabric API",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
       "path": "mods/fabric-api.jar",
       "url": "https://cdn.modrinth.com/data/P7dR8mSH/versions/uim1dISX/fabric-api-0.170.0%2B26.3.jar",
       "sha256": "b09d2387498d66f1abaf68a88ad7d26e9f59d2a3eb75e6f7c4cd25b4972ce63b",
@@ -122,6 +551,606 @@
         "version": "0.170.0+26.3",
         "versionId": "uim1dISX",
         "filename": "fabric-api-0.170.0+26.3.jar"
+      }
+    },
+    {
+      "id": "malilib",
+      "name": "MaLiLib 前置",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/malilib.jar",
+      "url": "https://cdn.modrinth.com/data/GcWjdA9I/versions/231JjEDd/malilib-fabric-26.3-0.30.3.jar",
+      "sha256": "d98ab4dc97d76b0f37124edc450db9e0f81bfec079b5567fcae4af6fe09de69c",
+      "sha512": "0def7164b31101df800011c57a2c97a8fd86c757543b60889d68ae26f28718ba61d6050d33977784bba8dd39d5c1294272822652d8baa9cb72a7aa4d80d03702",
+      "size": 2122947,
+      "category": "mod",
+      "modrinth": {
+        "project": "malilib",
+        "version": "0.30.3",
+        "versionId": "231JjEDd",
+        "filename": "malilib-fabric-26.3-0.30.3.jar"
+      }
+    },
+    {
+      "id": "cloth-config",
+      "name": "Cloth Config 前置",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/cloth-config.jar",
+      "url": "https://cdn.modrinth.com/data/9s6osm5g/versions/vlfDgGDj/cloth-config-fabric-26.3.172.jar",
+      "sha256": "2e992b7e2311c4c652b64798924f24e021b4207314bc80e3e7a6ee99a0143529",
+      "sha512": "cc6b872837c1c9080a506293cc14dfc9144fa6bc1d0c28ad4cd8ecc88449e71353f30276f7b76078cf06f29cb4b63027c0062955f2ecefc80302f694aad421fc",
+      "size": 1135848,
+      "category": "mod",
+      "modrinth": {
+        "project": "cloth-config",
+        "version": "26.3.172+fabric",
+        "versionId": "vlfDgGDj",
+        "filename": "cloth-config-fabric-26.3.172.jar"
+      }
+    },
+    {
+      "id": "yacl",
+      "name": "YACL 前置",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/yacl.jar",
+      "url": "https://cdn.modrinth.com/data/1eAoo2KR/versions/GAdyZJj9/yet_another_config_lib_v3-3.9.12%2B26.3-fabric.jar",
+      "sha256": "58f92e6ba2aa8953ef173678f77fb75905f45c60896a9c71b22463baacdd7454",
+      "sha512": "1972859c87846bccbb40cd5c13ca82ffd4542d403b22cac49c073ce8dceebbf7e0b100cb2531170fa1c00b887d0559603bc253321e80e54488a40772bb2eef2d",
+      "size": 1127152,
+      "category": "mod",
+      "modrinth": {
+        "project": "yacl",
+        "version": "3.9.12+26.3-fabric",
+        "versionId": "GAdyZJj9",
+        "filename": "yet_another_config_lib_v3-3.9.12+26.3-fabric.jar"
+      }
+    },
+    {
+      "id": "fabric-language-kotlin",
+      "name": "Kotlin 语言库",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/fabric-language-kotlin.jar",
+      "url": "https://cdn.modrinth.com/data/Ha28R6CL/versions/5gm6MHc3/fabric-language-kotlin-1.14.4%2Bkotlin.2.5.0.jar",
+      "sha256": "d26682a52384a51f63d5e052e62d18629c4465edaa39a6d2d094046a3add277b",
+      "sha512": "abba59557a24f1a8d01d5d34106bea4ab3af5e20a3329ca09ec838247105eacdcadf8c6bbf8c94a7849623df6b28efab17dd6fbe3729a57c83af982db6e9aac7",
+      "size": 8344584,
+      "category": "mod",
+      "modrinth": {
+        "project": "fabric-language-kotlin",
+        "version": "1.14.4+kotlin.2.5.0",
+        "versionId": "5gm6MHc3",
+        "filename": "fabric-language-kotlin-1.14.4+kotlin.2.5.0.jar"
+      }
+    },
+    {
+      "id": "collective",
+      "name": "Collective 前置",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/collective.jar",
+      "url": "https://cdn.modrinth.com/data/e0M1UDsY/versions/B77v6Gxj/collective-26.3.0-9.5.jar",
+      "sha256": "56fcd5eb3fb24fb7a5b339d063e8d526d1343466801faf48800fd852e3f85516",
+      "sha512": "3b37865d71f82bbbde7e63b20540f0bb6d9b5d28fe737c4d1bb4da004b7d0a6238f4b93f37d048c0767f176a41d732206d6ff445c9e67baa2ef8e40040ceba62",
+      "size": 1835535,
+      "category": "mod",
+      "modrinth": {
+        "project": "collective",
+        "version": "26.3.0-9.5-fabric+forge+neo",
+        "versionId": "B77v6Gxj",
+        "filename": "collective-26.3.0-9.5.jar"
+      }
+    },
+    {
+      "id": "creativecore",
+      "name": "CreativeCore 前置",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/creativecore.jar",
+      "url": "https://cdn.modrinth.com/data/OsZiaDHq/versions/pB8O6fTf/CreativeCore_FABRIC_v2.14.25_mc26.3.jar",
+      "sha256": "65d3dbfd869d884c3952970f9162363afcd81f7d265b1190c4bdf603a4442179",
+      "sha512": "850a061691e57815ba9ab5df9c6ff2ab2a452496660059fec0c6fdeb10cee18b3fd67b3f7b7c5aea5725db5da1df2df68a0b5d9cc04c0ba251524aabac2f4890",
+      "size": 1422746,
+      "category": "mod",
+      "modrinth": {
+        "project": "creativecore",
+        "version": "2.14.25",
+        "versionId": "pB8O6fTf",
+        "filename": "CreativeCore_FABRIC_v2.14.25_mc26.3.jar"
+      }
+    },
+    {
+      "id": "forge-config-api-port",
+      "name": "ForgeConfig 前置",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "",
+      "path": "mods/forge-config-api-port.jar",
+      "url": "https://cdn.modrinth.com/data/ohNO6lps/versions/JpKvrr9J/ForgeConfigAPIPort-v26.3.1-mc26.3.x-Fabric.jar",
+      "sha256": "95cc2bd7a943f910a54baf2f65acde301dcfb3d8aeff2c989c04c416d5a4a1cd",
+      "sha512": "b9339c21e14beec2eae0ca215317284bcaacef72e1d1dee8b3dfbe2de0eefaa758a172446df85419b6534557c479abe972d7d21f4ec194f2d436f9ed4329cb9f",
+      "size": 609574,
+      "category": "mod",
+      "modrinth": {
+        "project": "forge-config-api-port",
+        "version": "26.3.1",
+        "versionId": "JpKvrr9J",
+        "filename": "ForgeConfigAPIPort-v26.3.1-mc26.3.x-Fabric.jar"
+      }
+    },
+    {
+      "id": "mezzconfig",
+      "name": "MezzConfig 前置",
+      "group": "core",
+      "presetFull": true,
+      "presetLite": true,
+      "note": "JEI 必需前置，仅 beta 版",
+      "path": "mods/mezzconfig.jar",
+      "url": "https://cdn.modrinth.com/data/7tEfOcA7/versions/MzGKWwYI/mezz_config-26.3-fabric-0.7.6.jar",
+      "sha256": "e2000edde218440568ea913cefda165cbed1c6fe6a799b2ab37f0a31b1196f6a",
+      "sha512": "24031025961572a03548f41ad7a0e1b48bb170d9f1b4a90e83876ebee2f5d737c5b7c8f31a5057e3904132d19203ab3c8358455f8e10514088cd816ca9be8e2e",
+      "size": 390536,
+      "category": "mod",
+      "modrinth": {
+        "project": "mezzconfig",
+        "version": "0.7.6",
+        "versionId": "MzGKWwYI",
+        "filename": "mezz_config-26.3-fabric-0.7.6.jar"
+      }
+    },
+    {
+      "id": "chatanimation",
+      "name": "聊天动画",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/chatanimation.jar",
+      "url": "https://cdn.modrinth.com/data/DnNYdJsx/versions/UDkZRIuc/chatanimation-fabric-1.3.6%2Bmc26.3.jar",
+      "sha256": "c50c2a1947cac4bf1ed9eb791bc563118d4b47c8f079f8fb1e43865375aca5a7",
+      "sha512": "e5b4ab88b723a9d55804eab02b36163d7c13e8ce5df8f22235eb0ba238aad9dc15ec2b4cca525080d811b657d9ef289de5a38b6267318e8ef7074c57d8fce424",
+      "size": 424972,
+      "category": "mod",
+      "modrinth": {
+        "project": "chatanimation",
+        "version": "1.3.6+fabric-26.3",
+        "versionId": "UDkZRIuc",
+        "filename": "chatanimation-fabric-1.3.6+mc26.3.jar"
+      }
+    },
+    {
+      "id": "3dskinlayers",
+      "name": "3D 皮肤层",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/3dskinlayers.jar",
+      "url": "https://cdn.modrinth.com/data/zV5r3pPn/versions/Dt9uLOmM/skinlayers3d-fabric-1.12.0-mc26.3.jar",
+      "sha256": "7084beb1ee200ff3d1f276a92889983e94c05abda7ce58a44d19644d0c7ace8f",
+      "sha512": "1dde7d0d01bb11019ed52094e09903a75f77f1d12a4c892523f78ae96afd6d5aac585fc111321810c5c5ddb66034f67e7935ec0861a6cd7bca06313993fc4ef8",
+      "size": 1892876,
+      "category": "mod",
+      "modrinth": {
+        "project": "3dskinlayers",
+        "version": "1.12.0",
+        "versionId": "Dt9uLOmM",
+        "filename": "skinlayers3d-fabric-1.12.0-mc26.3.jar"
+      }
+    },
+    {
+      "id": "wavey-capes",
+      "name": "飘扬披风",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/wavey-capes.jar",
+      "url": "https://cdn.modrinth.com/data/kYuIpRLv/versions/HzJI5xeL/waveycapes-fabric-1.11.3-mc26.3.jar",
+      "sha256": "3aa1122e150b4dc21c39cd418b48aeea9e2183cefac0faa6f8d1528b67daaf7e",
+      "sha512": "8be4bbe1efdf9ccb0d57b4e399849c52ac9034b3ba12012cb71e4951a800205b81bb4e035b7558c2005cce43acf7840b8ef0ca9f3568a22a7633dbf398866a21",
+      "size": 1764922,
+      "category": "mod",
+      "modrinth": {
+        "project": "wavey-capes",
+        "version": "1.11.3",
+        "versionId": "HzJI5xeL",
+        "filename": "waveycapes-fabric-1.11.3-mc26.3.jar"
+      }
+    },
+    {
+      "id": "detail-armor-bar",
+      "name": "细节盔甲条",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/detail-armor-bar.jar",
+      "url": "https://cdn.modrinth.com/data/Si9Uim4y/versions/A5X8OkYf/DetailArmorBarReconstructed-5.3.2-26.3-fabric.jar",
+      "sha256": "9ba97a9ec3b7c0aafacb8fd0f90a12faad58dabc2eeaec0ecb703b901282074d",
+      "sha512": "eb5f2927f85ef91391544b8797b6bfd64cc7183bc9676e67709726951492d77e60e160f3932129ecda73a6aa22c1d8388e683f7b56e4747954b81ab22d4df66a",
+      "size": 130087,
+      "category": "mod",
+      "modrinth": {
+        "project": "detail-armor-bar-reconstructed",
+        "version": "5.3.2-26.3-fabric",
+        "versionId": "A5X8OkYf",
+        "filename": "DetailArmorBarReconstructed-5.3.2-26.3-fabric.jar"
+      }
+    },
+    {
+      "id": "eclipseui",
+      "name": "EclipseUI 前置",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "细节盔甲条必需前置",
+      "path": "mods/eclipseui.jar",
+      "url": "https://cdn.modrinth.com/data/99cGtHRy/versions/QzMfCEDG/EclipseUI-fabric-1.0.6-fabric-26.3.jar",
+      "sha256": "189e177b08b685cfea4da975cd5059c591d7093a458568e626a53d61948cf05b",
+      "sha512": "1f87d72c7eb9ec6c937fc77e95c39ea9468d6c7f1477b5aeaf76d51281ccecb1dd8fef91f30c512316955b8684d138dd1eaa7d21341eb843661f044e53cd843e",
+      "size": 156741,
+      "category": "mod",
+      "modrinth": {
+        "project": "eclipseui",
+        "version": "1.0.6+mc26.3-fabric",
+        "versionId": "QzMfCEDG",
+        "filename": "EclipseUI-fabric-1.0.6-fabric-26.3.jar"
+      }
+    },
+    {
+      "id": "entity-model-features",
+      "name": "实体模型特性 EMF",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/entity-model-features.jar",
+      "url": "https://cdn.modrinth.com/data/4I1XuqiY/versions/UUP6jAsn/entity_model_features-3.3.17-26.3-fabric.jar",
+      "sha256": "d4e78270aedaf20fe8756f43533f6c768f08de4b41b9be8d5855a75a3c191bbd",
+      "sha512": "187095c57bae82901e9737d718be9c476bea19555f5ef86feee30433f4109cfe025779dfc9e2ed95c5724735571e2eaaa7915043b0e9750f1f6c6dafa998a37d",
+      "size": 689581,
+      "category": "mod",
+      "modrinth": {
+        "project": "entity-model-features",
+        "version": "3.3.17-fabric-26.3",
+        "versionId": "UUP6jAsn",
+        "filename": "entity_model_features-3.3.17-26.3-fabric.jar"
+      }
+    },
+    {
+      "id": "entitytexturefeatures",
+      "name": "实体纹理特性 ETF",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/entitytexturefeatures.jar",
+      "url": "https://cdn.modrinth.com/data/BVzZfTc1/versions/Zr5HBjAL/entity_texture_features-7.2.11-26.3-fabric.jar",
+      "sha256": "ed840e36d6135f2d62dfbe19c3c68bd02287aef6805d19ed370bfd7636e54233",
+      "sha512": "ad825bb72fd86fe5832566bd7f44cead94974c8dc4e0e5606775a46ed4d80660e55c3769b9bb19817278ef2f7fbd40c883aefb06d9b3208751b10cb3bb24114a",
+      "size": 830537,
+      "category": "mod",
+      "modrinth": {
+        "project": "entitytexturefeatures",
+        "version": "7.2.11-fabric-26.3",
+        "versionId": "Zr5HBjAL",
+        "filename": "entity_texture_features-7.2.11-26.3-fabric.jar"
+      }
+    },
+    {
+      "id": "smooth-scroll",
+      "name": "平滑滚动",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/smooth-scroll.jar",
+      "url": "https://cdn.modrinth.com/data/CllP7wW0/versions/4yALkmwU/smoothscroll-3.0.3.jar",
+      "sha256": "90a4d460149a9311649aff7fa40a508f9f49d17829a65f739ecc2457f035c637",
+      "sha512": "4850b2ae034d6648366666bbad6251c94b917bd1b5d27e20bcd0c7927f119794442a7a0fb9e3dbca8da4b50256a25adb53b0a70a1af4a7382043eaa8da768f82",
+      "size": 105633,
+      "category": "mod",
+      "modrinth": {
+        "project": "smooth-scroll",
+        "version": "3.0.3",
+        "versionId": "4yALkmwU",
+        "filename": "smoothscroll-3.0.3.jar"
+      }
+    },
+    {
+      "id": "sodium-blur",
+      "name": "界面背景模糊",
+      "group": "decor",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/sodium-blur.jar",
+      "url": "https://cdn.modrinth.com/data/hqUtEdTj/versions/PfqNxRJs/SodiumBlur-1.0.9%2B26.3.jar",
+      "sha256": "46c82b953f93f28e53b0e59d497decc501b586c2b4592d0f486685f80461947d",
+      "sha512": "b255fa637ee0cd5b01d3b6e4efb1ab725686fe4867ba422d1fc78aaa78ecf393defa4a5da9c8254c4d83d3994cd4e4077fae4c0cd2055e85c4bee4819d736253",
+      "size": 2097842,
+      "category": "mod",
+      "modrinth": {
+        "project": "sodium-blur",
+        "version": "1.0.9+26.3",
+        "versionId": "PfqNxRJs",
+        "filename": "SodiumBlur-1.0.9+26.3.jar"
+      }
+    },
+    {
+      "id": "iris",
+      "name": "Iris 光影",
+      "group": "scenery",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "装但默认不启用光影包",
+      "path": "mods/iris.jar",
+      "url": "https://cdn.modrinth.com/data/YL57xq9U/versions/fvZhQOqk/iris-fabric-1.12.3%2Bmc26.3.jar",
+      "sha256": "b05f37e8820296bdfcedd79951bc2ed47703289a9c6752d41ec2b533423b15b9",
+      "sha512": "c6c3017eec6cf816bd672389d0332f2d3f99f54131aaf2c0644d2f8adc9251e6391d0a2228905d6b0b021f1dcb84ef532969ec495b258150080cbfb405510b3b",
+      "size": 3233440,
+      "category": "mod",
+      "modrinth": {
+        "project": "iris",
+        "version": "1.12.3+26.3-fabric",
+        "versionId": "fvZhQOqk",
+        "filename": "iris-fabric-1.12.3+mc26.3.jar"
+      }
+    },
+    {
+      "id": "fism",
+      "name": "快速 Iris 阴影",
+      "group": "scenery",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/fism.jar",
+      "url": "https://cdn.modrinth.com/data/nSRLvOHG/versions/GXckg72l/fastershadowmapper%2B26.3-1.0.7.jar",
+      "sha256": "04f3a9110602c329bb6f3402f06e3564147279eeb2f5638cb2914d916701d853",
+      "sha512": "e89d733559a429aa511eb26b521468ceef411ce24ebeb5dab03fe6c86d1eed51f07925b1b03e28adaa7633355f4a6dc2cd7a8bc54ba7faf245c8812aa47a3caf",
+      "size": 22703,
+      "category": "mod",
+      "modrinth": {
+        "project": "fism",
+        "version": "1.0.7",
+        "versionId": "GXckg72l",
+        "filename": "fastershadowmapper+26.3-1.0.7.jar"
+      }
+    },
+    {
+      "id": "presence-footsteps",
+      "name": "脚步声",
+      "group": "scenery",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/presence-footsteps.jar",
+      "url": "https://cdn.modrinth.com/data/rcTfTZr3/versions/dadB31Pe/PresenceFootsteps-1.15.0%2B26.3.jar",
+      "sha256": "723f3db9996a258a8cf4c283026eac0f0a78895c2f0b90f2d9e789eb7e4d0be4",
+      "sha512": "c8d7a58ca3810b510d06aa081f15675389398c8d22d90dd291866b86c9adf1e938bc058c0319876962aae983992ed0984d7490c863d100535e92ae6010d377e1",
+      "size": 5770377,
+      "category": "mod",
+      "modrinth": {
+        "project": "presence-footsteps",
+        "version": "1.15.0+26.3",
+        "versionId": "dadB31Pe",
+        "filename": "PresenceFootsteps-1.15.0+26.3.jar"
+      }
+    },
+    {
+      "id": "fallingleaves",
+      "name": "落叶",
+      "group": "scenery",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/fallingleaves.jar",
+      "url": "https://cdn.modrinth.com/data/WhbRG4iK/versions/2mGKMscV/fallingleaves-2.0.9%2B26.3.jar",
+      "sha256": "eb90d4c2626c755dae35807f2cf84e60c4f63ce5cfda2165d5754bd0ff11f943",
+      "sha512": "3ecbd987f21e28fe2d9a7d7b9203fcf08280df448cc8a93b100e2045af359e1e8edc8efb3e9c26b4cfd2984dc13ccca998270f55e14c72a40efc8cc9a1e336e0",
+      "size": 181763,
+      "category": "mod",
+      "modrinth": {
+        "project": "fallingleaves",
+        "version": "2.0.9+26.3",
+        "versionId": "2mGKMscV",
+        "filename": "fallingleaves-2.0.9+26.3.jar"
+      }
+    },
+    {
+      "id": "lambdynamiclights",
+      "name": "动态光源",
+      "group": "scenery",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/lambdynamiclights.jar",
+      "url": "https://cdn.modrinth.com/data/yBW8D80W/versions/psn1Sf1S/lambdynamiclights-4.13.1%2B26.3.jar",
+      "sha256": "ef79ac9783939cb65c369fd8c92e4c7ef02bf6b955e433dbf95bd9c92a0532a0",
+      "sha512": "c65af11f91ac026e2c88030ccee91bbd9c40f35c5b9945aad845bf7d2b7277340332898f65f11bcb9ec09a8e026ab08eb3da279eddbcc11e0144c66d3d2240e6",
+      "size": 1345731,
+      "category": "mod",
+      "modrinth": {
+        "project": "lambdynamiclights",
+        "version": "4.13.1+26.3",
+        "versionId": "psn1Sf1S",
+        "filename": "lambdynamiclights-4.13.1+26.3.jar"
+      }
+    },
+    {
+      "id": "litematica",
+      "name": "投影 Litematica",
+      "group": "building",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/litematica.jar",
+      "url": "https://cdn.modrinth.com/data/bEpr0Arc/versions/wY6SgUwn/litematica-fabric-26.3-0.29.2.jar",
+      "sha256": "3e7978507d33fe1ea0c7a6fe41140dae122e510e91699034f5add49451b228f2",
+      "sha512": "5ff1731106db5f580eccd3a76d4b235da7887566f4dc3dee7965de0c11baf3f6086f18626d8069c42cff4c290c4252cf8becdb6e8a0773b367235a0724dc7f65",
+      "size": 1991965,
+      "category": "mod",
+      "modrinth": {
+        "project": "litematica",
+        "version": "0.29.2",
+        "versionId": "wY6SgUwn",
+        "filename": "litematica-fabric-26.3-0.29.2.jar"
+      }
+    },
+    {
+      "id": "litematica-printer",
+      "name": "投影打印机",
+      "group": "building",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "注意服务器规则",
+      "path": "mods/litematica-printer.jar",
+      "url": "https://cdn.modrinth.com/data/3llatzyE/versions/gnQ8CGTG/litematica-printer-26.3-3.2.3.jar",
+      "sha256": "ab380de543c979160568cae83df2eba9bfe26e57cdb07aee552a972dbe5240b3",
+      "sha512": "cb93b7164e1229df4b0d262f984354a4c956a41967c6a0327318f5634dd9ed31e643320fa3e993e1d42cfac1d0e091a9fa7eb2f5842f7b7bf399f719a65795ba",
+      "size": 155057,
+      "category": "mod",
+      "modrinth": {
+        "project": "litematica-printer",
+        "version": "3.2.3",
+        "versionId": "gnQ8CGTG",
+        "filename": "litematica-printer-26.3-3.2.3.jar"
+      }
+    },
+    {
+      "id": "tweakeroo",
+      "name": "Tweakeroo",
+      "group": "building",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/tweakeroo.jar",
+      "url": "https://cdn.modrinth.com/data/t5wuYk45/versions/LNlRchs3/tweakeroo-fabric-26.3-0.30.2.jar",
+      "sha256": "2bae3a4fbac0e0d5a960a78fe9694fdbd05045cb86c2b1dd7671c917257e95d7",
+      "sha512": "d40d7e91a98edf76dec3c1a34ecdeb9ca27adf7503c538af0353ae437d8a187f136dbba60fc81209197c2e7315bd69e443bfc88c95f77c49eb3cd18f4784f00f",
+      "size": 712666,
+      "category": "mod",
+      "modrinth": {
+        "project": "tweakeroo",
+        "version": "0.30.2",
+        "versionId": "LNlRchs3",
+        "filename": "tweakeroo-fabric-26.3-0.30.2.jar"
+      }
+    },
+    {
+      "id": "minihud",
+      "name": "MiniHUD",
+      "group": "building",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/minihud.jar",
+      "url": "https://cdn.modrinth.com/data/UMxybHE8/versions/lnMrr7fA/minihud-fabric-26.3-0.41.3.jar",
+      "sha256": "90229225a93983900f4423356632f02ecb50e85845c880f1284922cfcd849233",
+      "sha512": "169f5032c9a7a833cc388486a6b9736bd5fd8547f34d12634cd711ab5f060da9c8365ca07d643a8a05e81d7fd6b2c7c6cc1cfb6d73d627c4d948bd6d64f1d98d",
+      "size": 949809,
+      "category": "mod",
+      "modrinth": {
+        "project": "minihud",
+        "version": "0.41.3",
+        "versionId": "lnMrr7fA",
+        "filename": "minihud-fabric-26.3-0.41.3.jar"
+      }
+    },
+    {
+      "id": "schematicpreview",
+      "name": "原理图预览",
+      "group": "building",
+      "presetFull": true,
+      "presetLite": false,
+      "note": "",
+      "path": "mods/schematicpreview.jar",
+      "url": "https://cdn.modrinth.com/data/OC1Ud2T4/versions/h6RajAPd/schematicpreview-0.0.17%2B26.3.jar",
+      "sha256": "4bad885782cd21eab7c6d46841259913cf177af26e5ff3af1f605df7205babc1",
+      "sha512": "11122542f319cc13efabbeffbe8e99b8f8e4fd93035f64fa218125c473a50bbc1991fb54a9c50d17c93bf83214767e613a2a9d324e5d3be6556a595ae32171ec",
+      "size": 107224,
+      "category": "mod",
+      "modrinth": {
+        "project": "schematicpreview",
+        "version": "0.0.17+26.3",
+        "versionId": "h6RajAPd",
+        "filename": "schematicpreview-0.0.17+26.3.jar"
+      }
+    },
+    {
+      "id": "distanthorizons",
+      "name": "地平线 Distant Horizons",
+      "group": "extra",
+      "presetFull": false,
+      "presetLite": false,
+      "note": "超远视距，吃内存与 CPU",
+      "path": "mods/distanthorizons.jar",
+      "url": "https://cdn.modrinth.com/data/uCdwusMi/versions/IhoXrCRh/DistantHorizons-3.4.1-26.3-fabric-neoforge.jar",
+      "sha256": "d53d355248431f5cf41233bb3b4cd955d3dd114d0f5ee39d5f9d16d50d2d225f",
+      "sha512": "0028faf112b8d06ce99796805aab8a32e7cc7c1054c0c1d12e62ce6a2ca00d78c60469e1e2fc93a4fbb78210a744c3078327fe588b9f1ada32641af8b3bec225",
+      "size": 29704393,
+      "category": "mod",
+      "modrinth": {
+        "project": "distanthorizons",
+        "version": "3.4.1-26.3",
+        "versionId": "IhoXrCRh",
+        "filename": "DistantHorizons-3.4.1-26.3-fabric-neoforge.jar"
+      }
+    },
+    {
+      "id": "ambientsounds",
+      "name": "自然音效 AmbientSounds",
+      "group": "extra",
+      "presetFull": false,
+      "presetLite": false,
+      "note": "体积大，环境音效",
+      "path": "mods/ambientsounds.jar",
+      "url": "https://cdn.modrinth.com/data/fM515JnW/versions/LFUkYKC1/AmbientSounds_FABRIC_v6.3.11_mc26.3.jar",
+      "sha256": "5e9677b06ed2ada8108b42e1d78355853b5193565d61af3c9509981344fa1a73",
+      "sha512": "bd042fec99c1178f5521166f4a0284a2d5d9780e43a20404b62933f3870bfa957ec30c038173df14ce615b095e73b5a78484a416d8b02c8aeadf2973f53426d0",
+      "size": 84825097,
+      "category": "mod",
+      "modrinth": {
+        "project": "ambientsounds",
+        "version": "6.3.11",
+        "versionId": "LFUkYKC1",
+        "filename": "AmbientSounds_FABRIC_v6.3.11_mc26.3.jar"
+      }
+    },
+    {
+      "id": "flashback",
+      "name": "Flashback 录像",
+      "group": "extra",
+      "presetFull": false,
+      "presetLite": false,
+      "note": "体积很大，仅录视频需要",
+      "path": "mods/flashback.jar",
+      "url": "https://cdn.modrinth.com/data/4das1Fjq/versions/U1mfuj15/Flashback-0.50.0-for-MC26.3.jar",
+      "sha256": "ac5cb5e13144a66610678172a743f969cd4859aa469f32c1c8e0fd052225689d",
+      "sha512": "0b1aec8e2374a026f9066f4fd3d296e291223a49b5f5c4b9472ddf9fdfb2e92f13f278b8af70c25456ff57ce96606b3c53ef03b8c15a7de32c31c7aa1c16606a",
+      "size": 201058728,
+      "category": "mod",
+      "modrinth": {
+        "project": "flashback",
+        "version": "0.50.0",
+        "versionId": "U1mfuj15",
+        "filename": "Flashback-0.50.0-for-MC26.3.jar"
       }
     }
   ],

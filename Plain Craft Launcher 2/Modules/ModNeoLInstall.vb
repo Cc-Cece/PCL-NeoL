@@ -272,7 +272,7 @@ Public Module ModNeoLInstall
                 Sub(Sender, E) ReportProgress(Progress, E.Message, 0.55 + 0.35 * Math.Max(0, Math.Min(1, E.Progress)))
             AddHandler Syncer.StatusChanged,
                 Sub(Sender, Message) ReportProgress(Progress, Message, -1)
-            Dim Result As PackSyncResult = Await Syncer.SyncAsync(GameDir)
+            Dim Result As PackSyncResult = Await Syncer.SyncAsync(GameDir, ModNeoLPack.GetSelectedIds(Manifest))
             If Not Result.Success Then
                 ReportProgress(Progress, Result.Message, -1)
                 Return False

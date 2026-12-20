@@ -122,6 +122,8 @@ Public Class Settings
         New Setting("NeoLOverlayLeft", -10000, Source:=Sources.Registry),
         New Setting("NeoLOverlayTop", -10000, Source:=Sources.Registry),
         New Setting("NeoLDirectJoin", True, Source:=Sources.Registry),
+        New Setting("NeoLPackPreset", "", Source:=Sources.Registry),
+        New Setting("NeoLPackCustom", "", Source:=Sources.Registry),
         New Setting("NeoLOpenSourceShown", False, Source:=Sources.Registry),
         New Setting("ToolHelpChinese", True, Source:=Sources.Registry),
         New Setting("ToolDownloadThread", 63, Source:=Sources.Registry),
