@@ -144,14 +144,186 @@ Friend Module ModSecret
 
 #Region "更新"
 
+    ''' <summary>
+    ''' 点分数字版本比较：A 大于 B 返回正数，相等返回 0，小于返回负数。空段 / 非法段按 0 处理。
+    ''' </summary>
+    Private Function NeoLCompareVersion(A As String, B As String) As Integer
+        Dim PartsA = If(A, "").Split("."c), PartsB = If(B, "").Split("."c)
+        For i = 0 To Math.Max(PartsA.Length, PartsB.Length) - 1
+            Dim NumA = 0, NumB = 0
+            If i < PartsA.Length Then Integer.TryParse(PartsA(i).Trim, NumA)
+            If i < PartsB.Length Then Integer.TryParse(PartsB(i).Trim, NumB)
+            If NumA <> NumB Then Return NumA.CompareTo(NumB)
+        Next
+        Return 0
+    End Function
+
+    ''' <summary>
+    ''' 远端 config.json 的 launcher.latestVersion 是否比本地 NeoLBuildVersion 新。
+    ''' </summary>
+    Public Function NeoLHasLauncherUpdate() As Boolean
+        Try
+            Return NeoLCompareVersion(RemoteConfig.Current.Launcher.LatestVersion, NeoLBuildVersion) > 0
+        Catch ex As Exception
+            Logger.Warn(ex, "检查启动器更新失败")
+            Return False
+        End Try
+    End Function
+
     Friend Sub UpdateCheckByButton()
-        Hint("该版本中不包含更新功能……")
+        RunInNewThread(
+        Sub()
+            Try
+                RemoteConfig.LoadAsync(PathTemp).GetAwaiter().GetResult()
+                NeoLFillServerConfig()
+            Catch ex As Exception
+                Logger.Warn(ex, "拉取远端配置失败")
+            End Try
+            RunInUi(
+            Sub()
+                If NeoLHasLauncherUpdate() Then
+                    Dim LauncherCfg = RemoteConfig.Current.Launcher
+                    Dim Text = $"发现新版本 {LauncherCfg.LatestVersion}（当前 {NeoLBuildVersion}）。" &
+                        If(String.IsNullOrWhiteSpace(LauncherCfg.Changelog), "", $"{vbCrLf}{vbCrLf}{LauncherCfg.Changelog}") &
+                        $"{vbCrLf}{vbCrLf}是否立即下载并更新？更新完成后启动器会自动重启。"
+                    If MyMsgBox(Text, "启动器更新", "立即更新", "稍后再说") = 1 Then NeoLStartSelfUpdate()
+                Else
+                    Hint($"已是最新版本（{NeoLBuildVersion}）", HintType.Green)
+                End If
+            End Sub)
+        End Sub, "NeoL Update Check")
+    End Sub
+
+    Private NeoLUpdateInProgress As Boolean = False
+    Private NeoLPendingUpdateFile As String = Nothing '已下载并校验通过、待替换的新 exe 路径
+
+    ''' <summary>
+    ''' 启动器自更新：下载远端 config.json 的 launcher.downloadUrl 到临时文件，
+    ''' sha256 校验（config 中为空则跳过校验并记日志），随后替换当前 exe 并重启；失败回滚。
+    ''' </summary>
+    Public Sub NeoLStartSelfUpdate()
+        If NeoLUpdateInProgress Then
+            Hint("启动器更新正在进行中……")
+            Return
+        End If
+        NeoLUpdateInProgress = True
+        RunInNewThread(
+        Sub()
+            Try
+                Dim LauncherCfg = RemoteConfig.Current.Launcher
+                If String.IsNullOrWhiteSpace(LauncherCfg.DownloadUrl) Then Throw New Exception("远端配置未提供启动器下载地址")
+                Directory.CreateDirectory(PathTemp)
+                Dim TempFile = PathTemp & "PCL-NeoL-update.exe"
+                Logger.Info($"[NeoL更新] 开始下载启动器 {LauncherCfg.LatestVersion}：{LauncherCfg.DownloadUrl}")
+                Hint($"正在下载启动器更新 {LauncherCfg.LatestVersion}……")
+                '自家服务器直连不走代理（与远端配置 / 清单拉取一致）
+                Using Client As New HttpClient(New HttpClientHandler With {.UseProxy = False}) With {.Timeout = TimeSpan.FromMinutes(10)}
+                    Dim Bytes = Client.GetByteArrayAsync(LauncherCfg.DownloadUrl).GetAwaiter().GetResult()
+                    File.WriteAllBytes(TempFile, Bytes)
+                End Using
+                If String.IsNullOrWhiteSpace(LauncherCfg.Sha256) Then
+                    Logger.Warn("[NeoL更新] 远端配置未提供 sha256，跳过完整性校验")
+                Else
+                    Dim Actual As String
+                    Using Sha = System.Security.Cryptography.SHA256.Create()
+                        Using Fs = File.OpenRead(TempFile)
+                            Actual = BitConverter.ToString(Sha.ComputeHash(Fs)).Replace("-", "").ToLowerInvariant()
+                        End Using
+                    End Using
+                    If Actual <> LauncherCfg.Sha256.Trim.ToLowerInvariant() Then
+                        Try
+                            File.Delete(TempFile)
+                        Catch
+                        End Try
+                        Throw New Exception($"下载文件校验失败（期望 {LauncherCfg.Sha256}，实际 {Actual}），已放弃更新")
+                    End If
+                    Logger.Info("[NeoL更新] sha256 校验通过")
+                End If
+                NeoLPendingUpdateFile = TempFile
+                NeoLApplyUpdateAndRestart()
+            Catch ex As Exception
+                Logger.Error(ex, "启动器自更新失败", LogBehavior.Toast)
+                RunInUi(Sub() MyMsgBox($"启动器更新失败：{ex.Message}{vbCrLf}当前版本未受影响，可稍后重试。", "启动器更新", IsWarn:=True))
+            Finally
+                NeoLUpdateInProgress = False
+            End Try
+        End Sub, "NeoL Self Update")
+    End Sub
+
+    ''' <summary>
+    ''' 把已校验的新 exe 替换到当前 exe 位置并重启：旧 exe 改名 .bak 保留，
+    ''' 新 exe 就位后启动新进程并退出旧进程；替换失败回滚恢复旧 exe。
+    ''' </summary>
+    Private Sub NeoLApplyUpdateAndRestart()
+        Dim NewFile = NeoLPendingUpdateFile
+        If String.IsNullOrEmpty(NewFile) OrElse Not File.Exists(NewFile) Then Return
+        Dim OldFile = PathExe
+        Dim BakFile = OldFile & ".bak"
+        Dim Renamed = False
+        Try
+            If File.Exists(BakFile) Then File.Delete(BakFile)
+            File.Move(OldFile, BakFile) '运行中的 exe 可以改名
+            Renamed = True
+            File.Copy(NewFile, OldFile)
+            Logger.Info($"[NeoL更新] 已替换启动器（旧版保留为 {BakFile}），正在重启")
+            Process.Start(OldFile)
+        Catch ex As Exception
+            '回滚：删掉可能不完整的新 exe，恢复旧 exe
+            Try
+                If Renamed Then
+                    If File.Exists(OldFile) Then File.Delete(OldFile)
+                    If File.Exists(BakFile) Then File.Move(BakFile, OldFile)
+                End If
+            Catch RollbackEx As Exception
+                Logger.Error(RollbackEx, "启动器更新回滚失败")
+            End Try
+            Throw New Exception($"替换启动器失败，已恢复旧版本：{ex.Message}", ex)
+        End Try
+        NeoLPendingUpdateFile = Nothing
+        IsUpdateWaitingRestart = False
+        RunInUi(Sub() FormMain.EndProgramForce())
     End Sub
 
     Friend IsUpdateWaitingRestart As Boolean = False
     Public Sub UpdateRestart(TriggerRestartAndByEnd As Boolean)
+        '关闭程序时若有已下载校验好的新版，在此替换并重启（NeoLStartSelfUpdate 通常已直接完成替换）
+        If Not IsUpdateWaitingRestart Then Return
+        IsUpdateWaitingRestart = False
+        Try
+            NeoLApplyUpdateAndRestart()
+        Catch ex As Exception
+            Logger.Error(ex, "启动器更新替换失败", LogBehavior.Toast)
+        End Try
     End Sub
+
+    ''' <summary>
+    ''' --update 参数入口：等旧进程退出后把 NewFileName 替换到 OldFileName（旧文件保留 .bak），
+    ''' TriggerRestart 时启动新进程。替换失败回滚恢复旧文件。
+    ''' </summary>
     Public Sub UpdateReplace(ProcessId As Integer, OldFileName As String, NewFileName As String, TriggerRestart As Boolean)
+        Try
+            Try
+                Using OldProcess = Process.GetProcessById(ProcessId)
+                    OldProcess.WaitForExit(30000)
+                End Using
+            Catch
+                '旧进程已退出或不存在
+            End Try
+            Dim BakFile = OldFileName & ".bak"
+            If File.Exists(BakFile) Then File.Delete(BakFile)
+            If File.Exists(OldFileName) Then File.Move(OldFileName, BakFile)
+            Try
+                File.Copy(NewFileName, OldFileName)
+            Catch
+                If Not File.Exists(OldFileName) AndAlso File.Exists(BakFile) Then File.Move(BakFile, OldFileName)
+                Throw
+            End Try
+            Logger.Info($"[NeoL更新] 已替换启动器文件：{OldFileName}")
+            If TriggerRestart Then Process.Start(OldFileName)
+        Catch ex As Exception
+            Logger.Error(ex, "启动器更新替换失败")
+            MsgBox($"启动器更新失败：{ex.Message}", MsgBoxStyle.Critical, "启动器更新")
+        End Try
     End Sub
 
     ''' <summary>
@@ -172,8 +344,36 @@ Friend Module ModSecret
     ''' </summary>
     Public ServerConfig As JObject
 
-    Public ServerLoader As New LoaderTask(Of Integer, Integer)("PCL 配置更新", Sub() Logger.Info("该版本中不包含更新通知功能……"), Priority:=ThreadPriority.BelowNormal) With
+    Public ServerLoader As New LoaderTask(Of Integer, Integer)("PCL 配置更新", Sub() NeoLLoadRemoteConfig(), Priority:=ThreadPriority.BelowNormal) With
         {.ReloadTimeout = 1000 * 60 * 60} '超时 1 小时
+
+    ''' <summary>
+    ''' 拉取远端 config.json（公告 / 服务器地址 / 卡片顺序 / 清单 / 启动器版本），填充 ServerConfig；
+    ''' 远端标记强制更新且确有新版时弹窗，只给更新选项。断网时 RemoteConfig 内部读缓存 / 用默认值，不抛异常。
+    ''' </summary>
+    Private Sub NeoLLoadRemoteConfig()
+        RemoteConfig.LoadAsync(PathTemp).GetAwaiter().GetResult()
+        NeoLFillServerConfig()
+        Logger.Info($"[NeoL远端配置] 公告「{RemoteConfig.Current.Announcement.Title}」，服务器 {RemoteConfig.Current.Server.Address}:{RemoteConfig.Current.Server.Port}，启动器最新 {RemoteConfig.Current.Launcher.LatestVersion}（本地 {NeoLBuildVersion}）")
+        If RemoteConfig.Current.Launcher.ForceUpdate AndAlso NeoLHasLauncherUpdate() Then
+            RunInUi(
+            Sub()
+                MyMsgBox($"启动器 {RemoteConfig.Current.Launcher.LatestVersion} 为强制更新（当前 {NeoLBuildVersion}），需要更新后才能继续使用。", "启动器更新", "立即更新", ForceWait:=True)
+                NeoLStartSelfUpdate()
+            End Sub)
+        End If
+    End Sub
+
+    ''' <summary>
+    ''' 把 RemoteConfig.Current 序列化填入 ServerConfig（键名与 config.json 一致），供既有代码读取。
+    ''' </summary>
+    Private Sub NeoLFillServerConfig()
+        Try
+            ServerConfig = JObject.Parse(JsonConvert.SerializeObject(RemoteConfig.Current))
+        Catch ex As Exception
+            Logger.Warn(ex, "填充 ServerConfig 失败")
+        End Try
+    End Sub
 
 #End Region
 
