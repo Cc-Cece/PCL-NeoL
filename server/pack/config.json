@@ -1,0 +1,36 @@
+{
+  "version": 1,
+  "announcement": {
+    "date": "2026-12-20",
+    "title": "森域长物",
+    "text": "欢迎来到森域长物！优化整合包已就绪，点下载卡一键安装。"
+  },
+  "server": {
+    "name": "森域长物 · CSUFTMC",
+    "address": "play.akihito.dpdns.org",
+    "port": 25565
+  },
+  "cardsNew": [
+    "download",
+    "server",
+    "voice",
+    "announcement"
+  ],
+  "cardsVeteran": [
+    "announcement",
+    "server",
+    "voice",
+    "download"
+  ],
+  "pack": {
+    "manifestUrl": "http://47.122.127.164:8707/manifest.json",
+    "forceUpdate": false
+  },
+  "launcher": {
+    "latestVersion": "1.1.0",
+    "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
+    "sha256": "",
+    "forceUpdate": false,
+    "changelog": ""
+  }
+}
