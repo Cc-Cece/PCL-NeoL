@@ -44,10 +44,10 @@ namespace NeoLCore
         /// 向验证服务提交连接请求：免码时只带游戏名返回普通成员；
         /// 带管理员码时返回码绑定名与管理员标志。远端开关恢复验码模式时免码会被拒。
         /// </summary>
-        public async Task<InviteVerifyResult> VerifyAsync(string code, string name = "", CancellationToken cancellationToken = default)
+        public async Task<InviteVerifyResult> VerifyAsync(string code, string requestedName = "", CancellationToken cancellationToken = default)
         {
             var trimmed = (code ?? string.Empty).Trim();
-            var gameName = (name ?? string.Empty).Trim();
+            var gameName = (requestedName ?? string.Empty).Trim();
             if (trimmed.Length == 0 && gameName.Length == 0)
             {
                 return new InviteVerifyResult
