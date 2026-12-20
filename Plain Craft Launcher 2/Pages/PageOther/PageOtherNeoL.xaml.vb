@@ -17,7 +17,6 @@ Public Class PageOtherNeoL
             Return ModNeoL.Voice
         End Get
     End Property
-    Private ReadOnly HotkeyHook As New GlobalHotkeyHook(GlobalHotkeyHook.VkF8)
 
     Private Shared ReadOnly BrushIdle As New SolidColorBrush(Color.FromRgb(&H9E, &H9E, &H9E))
     Private Shared ReadOnly BrushSpeaking As New SolidColorBrush(Color.FromRgb(&H2E, &HCC, &H71))
@@ -32,6 +31,7 @@ Public Class PageOtherNeoL
         If IsLoaded Then Return
         IsLoaded = True
 
+        InitVoiceOverlayAndHotkeys()
         InitEvents()
         LoadSavedSettings()
         ApplyHotkeyState()
@@ -47,9 +47,7 @@ Public Class PageOtherNeoL
         AddHandler Voice.MembersChanged, AddressOf OnVoiceMembersChanged
         AddHandler Voice.SpeakingChanged, AddressOf OnVoiceSpeakingChanged
 
-        AddHandler HotkeyHook.HotkeyDown, AddressOf OnGlobalPttDown
-        AddHandler HotkeyHook.HotkeyUp, AddressOf OnGlobalPttUp
-        AddHandler HotkeyHook.HookError, AddressOf OnGlobalHotkeyError
+        AddHandler ModNeoLOverlay.VoiceUiSync, AddressOf SyncVoiceUiFromSharedState
     End Sub
 
     Private Sub LoadSavedSettings()
@@ -67,6 +65,9 @@ Public Class PageOtherNeoL
             End If
 
             CheckPttHotkey.Checked = Settings.Get(Of Boolean)("NeoLPttHotkeyEnabled")
+            CheckOverlay.Checked = Settings.Get(Of Boolean)("NeoLOverlayEnabled")
+            CheckVoiceMute.Checked = Voice.IsMuted
+            UpdateKeyLabels()
             UpdatePttControlsEnabled()
         Catch ex As Exception
             Logger.Warn(ex, "读取森域长物设置失败")
@@ -301,39 +302,76 @@ Public Class PageOtherNeoL
     End Sub
 
     Private Sub ApplyHotkeyState()
-        Try
-            Dim ShouldEnable As Boolean = (Voice.TransmitMode = VoiceTransmitMode.PushToTalk) AndAlso CheckPttHotkey.Checked
-            If ShouldEnable Then
-                If Not HotkeyHook.Enable() Then
-                    '钩子注册失败不崩溃，回退复选框状态
-                    IsInitializing = True
-                    CheckPttHotkey.Checked = False
-                    IsInitializing = False
-                End If
-            Else
-                HotkeyHook.Disable()
-            End If
-        Catch ex As Exception
-            Logger.Warn(ex, "切换全局按键说话热键失败")
-        End Try
+        ModNeoLOverlay.ApplyHotkeyState()
     End Sub
 
-    Private Sub OnGlobalPttDown(sender As Object, e As EventArgs)
-        If Voice.TransmitMode = VoiceTransmitMode.PushToTalk Then
-            Voice.PushToTalk = True
-        End If
+    Private Sub UpdateKeyLabels()
+        LabPttKey.Text = PttKeyName
+        LabMuteKey.Text = MuteKeyName
+        RadioVoicePtt.Text = $"按键说话（{PttKeyName}）"
+        BtnPttHold.Text = $"按住说话（{PttKeyName} / 鼠标）"
     End Sub
 
-    Private Sub OnGlobalPttUp(sender As Object, e As EventArgs)
-        If Voice.PushToTalk Then
-            Voice.PushToTalk = False
-        End If
-    End Sub
-
-    Private Sub OnGlobalHotkeyError(sender As Object, message As String)
+    ''' <summary>悬浮窗/快捷键等其他入口改了静音/模式/绑定时，同步本页控件。</summary>
+    Private Sub SyncVoiceUiFromSharedState()
         RunInUi(Sub()
-                    Hint(message, HintType.Red)
+                    IsInitializing = True
+                    Try
+                        CheckVoiceMute.Checked = Voice.IsMuted
+                        If Voice.TransmitMode = VoiceTransmitMode.VoiceActivation Then
+                            RadioVoiceVad.Checked = True
+                        Else
+                            RadioVoicePtt.Checked = True
+                        End If
+                        UpdateKeyLabels()
+                        UpdatePttControlsEnabled()
+                        UpdateSelfSpeakingUi(Voice.IsLocalSpeaking)
+                        UpdateVoiceButtonState(Voice.State)
+                    Finally
+                        IsInitializing = False
+                    End Try
                 End Sub)
+    End Sub
+
+    Private Sub BtnPttKeyChange_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnPttKeyChange.Click
+        StartKeyCapture("NeoLPttKey", LabPttKey, BtnPttKeyChange, "说话键")
+    End Sub
+
+    Private Sub BtnMuteKeyChange_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnMuteKeyChange.Click
+        StartKeyCapture("NeoLMuteKey", LabMuteKey, BtnMuteKeyChange, "静音键")
+    End Sub
+
+    Private Sub StartKeyCapture(SettingKey As String, Label As TextBlock, Button As MyButton, DisplayName As String)
+        Button.Text = "请按任意键…"
+        Button.IsEnabled = False
+        Hint($"请按下要绑定的{DisplayName}（键盘任意键或鼠标侧键，Esc 取消）", HintType.Blue)
+        CaptureNextKey(Sub(Code)
+                           Button.Text = "修改"
+                           Button.IsEnabled = True
+                           If Code < 0 Then
+                               Hint("已取消改绑", HintType.Blue)
+                               Return
+                           End If
+                           Settings.Set(SettingKey, Code)
+                           UpdateKeyLabels()
+                           RefreshOverlay()
+                           If GlobalInputHook.IsCommonGameKey(Code) Then
+                               Hint($"{DisplayName}已绑为 {GlobalInputHook.Describe(Code)}，注意这是游戏常用键，可能会与游戏操作冲突", HintType.Red)
+                           Else
+                               Hint($"{DisplayName}已绑为 {GlobalInputHook.Describe(Code)}", HintType.Green)
+                           End If
+                       End Sub)
+    End Sub
+
+    Private Sub CheckOverlay_Change(sender As Object, user As Boolean) Handles CheckOverlay.Change
+        If IsInitializing Then Return
+        Settings.Set("NeoLOverlayEnabled", CheckOverlay.Checked)
+        RefreshOverlay()
+    End Sub
+
+    Private Sub BtnOverlayReset_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnOverlayReset.Click
+        ResetOverlayPosition()
+        Hint("悬浮窗位置已重置到屏幕右上角", HintType.Green)
     End Sub
 
     Private Sub OnVoiceStatusChanged(sender As Object, e As VoiceStatusEventArgs)
@@ -357,6 +395,7 @@ Public Class PageOtherNeoL
         RunInUi(Sub()
                     RenderMembers(members)
                 End Sub)
+        SyncVoiceUiFromSharedState()
     End Sub
 
     Private Sub UpdateVoiceButtonState(State As VoiceConnectionState)
@@ -446,10 +485,6 @@ Public Class PageOtherNeoL
     ''' 程序退出时释放全局键盘钩子与语音连接（语音为全启动器唯一实例，仅退出时释放）。
     ''' </summary>
     Public Sub Cleanup()
-        Try
-            HotkeyHook.Dispose()
-        Catch
-        End Try
         Try
             Voice.Dispose()
         Catch

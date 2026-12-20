@@ -27,7 +27,7 @@
     "forceUpdate": false
   },
   "launcher": {
-    "latestVersion": "1.1.0",
+    "latestVersion": "1.2.0",
     "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
     "sha256": "",
     "forceUpdate": false,

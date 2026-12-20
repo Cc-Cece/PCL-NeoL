@@ -342,6 +342,7 @@ Public Class FormMain
     End Sub
     Private Sub FormMain_Loaded(sender As Object, e As RoutedEventArgs) Handles Me.Loaded
         ApplicationStartTick = GetTimeMs()
+        InitVoiceOverlayAndHotkeys() '森域长物语音悬浮窗与可改绑全局快捷键
         Handle = New WindowInteropHelper(Me).Handle
         '读取设置
         UpdateBackgroundAndTitleBar()
@@ -612,6 +613,7 @@ Public Class FormMain
     Private Shared IsLogShown As Boolean = False
     Public Shared Sub EndProgramForce(Optional ReturnCode As ProcessReturnValues = ProcessReturnValues.Success)
         On Error Resume Next
+        CleanupVoiceOverlay()
         FrmOtherNeoL?.Cleanup()
         IsProgramEnding = True
         AniControlEnabled += 1
