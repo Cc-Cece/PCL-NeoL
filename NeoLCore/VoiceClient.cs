@@ -97,6 +97,8 @@ namespace NeoLCore
         private int _outputDeviceNumber = -1;
 
         public event EventHandler<VoiceStatusEventArgs>? StatusChanged;
+        /// <summary>诊断日志（连接/断开/异常详情），供 UI 写入启动器日志；不含邀请码等敏感信息。</summary>
+        public event EventHandler<string>? LogMessage;
         public event EventHandler<IReadOnlyList<VoiceMemberInfo>>? MembersChanged;
         public event EventHandler<VoiceSpeakingEventArgs>? SpeakingChanged;
 
@@ -326,7 +328,8 @@ namespace NeoLCore
                     _protocol = proto;
                     _connection = conn;
 
-                    var serverName = $"{_username}@{_host}:{_port}";
+                    // SNI 只用主机名，避免把用户名拼进 TLS serverName 造成非法 SNI
+                    var serverName = _host;
                     conn.Connect(_username, _password, Array.Empty<string>(), serverName);
 
                     // 等待 ServerSync 完成握手
@@ -353,6 +356,7 @@ namespace NeoLCore
                     else if (!ct.IsCancellationRequested && _shouldStayConnected && proto.ReceivedServerSync)
                     {
                         reconnectAttempt = 0;
+                        Log($"语音已连接 {_host}:{_port}，用户 {_username}，频道 {proto.LocalUser?.Channel?.Name}");
                         SyncLocalMuteToServer();
                         StartRecordingSafe();
 
@@ -391,6 +395,7 @@ namespace NeoLCore
                 }
                 catch (Exception ex)
                 {
+                    Log($"语音连接异常（{_host}:{_port}，用户 {_username}）：{ex}");
                     if (_shouldStayConnected && !ct.IsCancellationRequested)
                     {
                         ReportStatus(VoiceConnectionState.Reconnecting, $"语音连接中断：{ex.Message}", isError: true);
@@ -404,6 +409,7 @@ namespace NeoLCore
 
                 if (rejectReason != null)
                 {
+                    Log($"语音被服务器拒绝/断开：{rejectReason}");
                     _shouldStayConnected = false;
                     ReportStatus(VoiceConnectionState.Disconnected, rejectReason, isError: true);
                     break;
@@ -794,6 +800,11 @@ namespace NeoLCore
             catch
             {
             }
+        }
+
+        private void Log(string message)
+        {
+            try { LogMessage?.Invoke(this, message); } catch { }
         }
 
         private void ReportStatus(VoiceConnectionState state, string message, bool isError = false)

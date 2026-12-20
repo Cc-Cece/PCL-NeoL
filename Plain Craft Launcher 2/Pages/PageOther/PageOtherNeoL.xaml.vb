@@ -6,6 +6,7 @@ Public Class PageOtherNeoL
     Private Shadows IsLoaded As Boolean = False
     Private IsInitializing As Boolean = False
     Private IsSyncRunning As Boolean = False
+    Private IsManifestRefreshing As Boolean = False
     Private IsVoiceBusy As Boolean = False
 
     Private ReadOnly PackSyncer As New PackSync()
@@ -38,6 +39,7 @@ Public Class PageOtherNeoL
         AddHandler PackSyncer.StatusChanged, AddressOf OnPackStatusChanged
 
         AddHandler Voice.StatusChanged, AddressOf OnVoiceStatusChanged
+        AddHandler Voice.LogMessage, Sub(sender, message) Logger.Info("[NeoL语音] " & message)
         AddHandler Voice.MembersChanged, AddressOf OnVoiceMembersChanged
         AddHandler Voice.SpeakingChanged, AddressOf OnVoiceSpeakingChanged
 
@@ -85,6 +87,8 @@ Public Class PageOtherNeoL
     End Sub
 
     Private Async Sub RefreshManifestAsync()
+        If IsManifestRefreshing Then Return
+        IsManifestRefreshing = True
         Try
             BtnPackRefresh.IsEnabled = False
             LabPackVersion.Text = "正在获取..."
@@ -94,6 +98,7 @@ Public Class PageOtherNeoL
             Logger.Warn(ex, "刷新整合包清单失败")
             LabPackVersion.Text = "获取失败（可离线启动）"
         Finally
+            IsManifestRefreshing = False
             BtnPackRefresh.IsEnabled = Not IsSyncRunning
         End Try
     End Sub

@@ -145,6 +145,16 @@ namespace NeoLCore
             Timeout = TimeSpan.FromSeconds(30)
         };
 
+        // 清单是自家服务器的小文件：直连不走系统代理（代理软件未开/规则异常时
+        // 走代理会长时间挂起），超时单独收紧，避免界面停在“正在获取”半分钟。
+        private static readonly HttpClient ManifestHttpClient = new HttpClient(
+            new HttpClientHandler { UseProxy = false })
+        {
+            Timeout = Timeout.InfiniteTimeSpan
+        };
+
+        private const int ManifestTimeoutSeconds = 10;
+
         private readonly string _manifestUrl;
 
         public event EventHandler<PackSyncProgressEventArgs>? ProgressChanged;
@@ -163,7 +173,9 @@ namespace NeoLCore
             try
             {
                 ReportStatus("正在获取整合包清单...");
-                using var response = await SharedHttpClient.GetAsync(_manifestUrl, cancellationToken).ConfigureAwait(false);
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(ManifestTimeoutSeconds));
+                using var response = await ManifestHttpClient.GetAsync(_manifestUrl, timeoutCts.Token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                 {
                     ReportStatus($"获取清单失败：HTTP {(int)response.StatusCode}");
@@ -184,7 +196,7 @@ namespace NeoLCore
             }
             catch (OperationCanceledException)
             {
-                ReportStatus(cancellationToken.IsCancellationRequested ? "已取消获取清单" : "获取清单超时");
+                ReportStatus(cancellationToken.IsCancellationRequested ? "已取消获取清单" : $"获取清单超时（{ManifestTimeoutSeconds} 秒无响应），已保留本地版本");
                 return null;
             }
             catch (Exception ex)
