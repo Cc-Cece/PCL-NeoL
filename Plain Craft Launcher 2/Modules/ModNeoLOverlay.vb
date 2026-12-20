@@ -186,6 +186,9 @@ Public Module ModNeoLOverlay
     Private WindowStart As Point
     Private DragMoved As Boolean = False
     Private LastWidth As Double = 0
+    Private AnchorRight As Double = 0
+    Private HoverTimer As System.Windows.Threading.DispatcherTimer = Nothing
+    Private HoverOutsideSince As DateTime? = Nothing
 
     Private ReadOnly BrushBg As New SolidColorBrush(Color.FromArgb(&HD8, &H12, &H18, &H20))
     Private ReadOnly BrushBgCard As New SolidColorBrush(Color.FromArgb(&HF2, &H14, &H1A, &H22))
@@ -221,6 +224,8 @@ Public Module ModNeoLOverlay
                 (ModNeoL.Voice.State = VoiceConnectionState.Connected OrElse
                  ModNeoL.Voice.State = VoiceConnectionState.Reconnecting)
             If Not ShouldShow Then
+                If HoverTimer IsNot Nothing Then HoverTimer.Stop()
+                HoverOutsideSince = Nothing
                 If OverlayWindow IsNot Nothing AndAlso OverlayWindow.IsVisible Then OverlayWindow.Hide()
                 CurrentForm = OverlayForm.Capsule
                 Return
@@ -231,6 +236,7 @@ Public Module ModNeoLOverlay
                 OverlayWindow.Show()
                 PositionOverlayIfNeeded()
             End If
+            If HoverTimer IsNot Nothing AndAlso Not HoverTimer.IsEnabled Then HoverTimer.Start()
         Catch ex As Exception
             Logger.Warn(ex, "刷新语音悬浮窗失败")
         End Try
@@ -245,7 +251,12 @@ Public Module ModNeoLOverlay
 
     Private Sub EnsureOverlayWindow()
         If OverlayWindow IsNot Nothing Then Return
-        RootBorder = New Border With {.Background = BrushBg, .BorderBrush = BrushBorder, .BorderThickness = New Thickness(1)}
+        RootBorder = New Border With {.Background = BrushBg, .BorderBrush = BrushBorder, .BorderThickness = New Thickness(1),
+                                      .SnapsToDevicePixels = True}
+        '四周留 10px 透明边距：圆角/边框不贴窗口边缘，DPI 取整时不被截断；同时扩大悬停判定区做缓冲
+        Dim Host As New Grid With {.Background = Brushes.Transparent}
+        RootBorder.Margin = New Thickness(10)
+        Host.Children.Add(RootBorder)
         OverlayWindow = New Window With {
             .WindowStyle = WindowStyle.None,
             .AllowsTransparency = True,
@@ -255,20 +266,58 @@ Public Module ModNeoLOverlay
             .ShowActivated = False,
             .ResizeMode = ResizeMode.NoResize,
             .SizeToContent = SizeToContent.WidthAndHeight,
-            .Content = RootBorder,
+            .UseLayoutRounding = True,
+            .Content = Host,
             .Title = "森域长物语音"
         }
         AddHandler OverlayWindow.SourceInitialized, AddressOf OnOverlaySourceInitialized
         AddHandler OverlayWindow.MouseLeftButtonDown, AddressOf OnOverlayMouseDown
         AddHandler OverlayWindow.MouseMove, AddressOf OnOverlayMouseMove
         AddHandler OverlayWindow.MouseLeftButtonUp, AddressOf OnOverlayMouseUp
-        AddHandler OverlayWindow.MouseLeave, Sub()
-                                                 If CurrentForm = OverlayForm.Tools AndAlso Not IsDragging Then
-                                                     CurrentForm = OverlayForm.Capsule
-                                                     RenderOverlay()
-                                                 End If
-                                             End Sub
         AddHandler OverlayWindow.SizeChanged, AddressOf OnOverlaySizeChanged
+        '悬停展开/收回不用 MouseEnter/Leave 事件（内容替换与尺寸变化会合成假 Leave 导致狂跳），
+        '改鼠标位置轮询 + 离开后延迟 300ms 收回防抖
+        HoverTimer = New System.Windows.Threading.DispatcherTimer With {.Interval = TimeSpan.FromMilliseconds(50)}
+        AddHandler HoverTimer.Tick, AddressOf OnHoverTick
+    End Sub
+
+    <StructLayout(LayoutKind.Sequential)>
+    Private Structure NativePoint
+        Public X As Integer
+        Public Y As Integer
+    End Structure
+
+    <DllImport("user32.dll")>
+    Private Function GetCursorPos(ByRef Point As NativePoint) As Boolean
+    End Function
+
+    Private Sub OnHoverTick(sender As Object, e As EventArgs)
+        Try
+            If OverlayWindow Is Nothing OrElse Not OverlayWindow.IsVisible OrElse IsDragging Then Return
+            If CurrentForm = OverlayForm.Card Then Return '成员卡只靠收起/断开按钮退出，不自动收回
+            Dim Cursor As NativePoint
+            If Not GetCursorPos(Cursor) Then Return
+            Dim Pos As Point = OverlayWindow.PointFromScreen(New Point(Cursor.X, Cursor.Y))
+            Dim Inside As Boolean = Pos.X >= 0 AndAlso Pos.Y >= 0 AndAlso
+                                    Pos.X <= OverlayWindow.ActualWidth AndAlso Pos.Y <= OverlayWindow.ActualHeight
+            If Inside Then
+                HoverOutsideSince = Nothing
+                If CurrentForm = OverlayForm.Capsule Then
+                    CurrentForm = OverlayForm.Tools
+                    RenderOverlay()
+                End If
+            ElseIf CurrentForm = OverlayForm.Tools Then
+                If HoverOutsideSince Is Nothing Then
+                    HoverOutsideSince = DateTime.UtcNow
+                ElseIf (DateTime.UtcNow - HoverOutsideSince.Value).TotalMilliseconds >= 300 Then
+                    HoverOutsideSince = Nothing
+                    CurrentForm = OverlayForm.Capsule
+                    RenderOverlay()
+                End If
+            End If
+        Catch ex As Exception
+            Logger.Warn(ex, "悬浮窗悬停轮询失败")
+        End Try
     End Sub
 
     Private Sub OnOverlaySourceInitialized(sender As Object, e As EventArgs)
@@ -300,14 +349,16 @@ Public Module ModNeoLOverlay
         Dim SavedTop As Integer = Settings.Get(Of Integer)("NeoLOverlayTop")
         Dim Area As Rect = SystemParameters.WorkArea
         If Force OrElse SavedLeft <= -10000 OrElse SavedTop <= -10000 Then
-            OverlayWindow.Left = Area.Right - Math.Max(OverlayWindow.ActualWidth, 120) - 16
-            OverlayWindow.Top = Area.Top + 16
+            '窗口含 10px 透明边距，可见胶囊右/上距工作区边缘约 16px
+            OverlayWindow.Left = Area.Right - Math.Max(OverlayWindow.ActualWidth, 120) - 6
+            OverlayWindow.Top = Area.Top + 6
         Else
             OverlayWindow.Left = SavedLeft
             OverlayWindow.Top = SavedTop
         End If
         ClampOverlayToWorkArea()
         LastWidth = OverlayWindow.ActualWidth
+        AnchorRight = OverlayWindow.Left + OverlayWindow.ActualWidth
     End Sub
 
     Private Sub ClampOverlayToWorkArea()
@@ -320,17 +371,16 @@ Public Module ModNeoLOverlay
     End Sub
 
     Private Sub OnOverlaySizeChanged(sender As Object, e As SizeChangedEventArgs)
-        '内容变宽时保持右边缘不动（默认贴右上角，展开不往右溢出）
-        If IsDragging OrElse LastWidth <= 0 Then
+        '形态切换/内容变宽时右边缘锚点固定、向左生长，鼠标相对位置不跳出窗外
+        If IsDragging OrElse LastWidth <= 0 OrElse AnchorRight <= 0 Then
             LastWidth = e.NewSize.Width
+            AnchorRight = OverlayWindow.Left + e.NewSize.Width
             Return
         End If
-        Dim Delta As Double = e.NewSize.Width - LastWidth
         LastWidth = e.NewSize.Width
-        If Math.Abs(Delta) > 0.5 Then
-            OverlayWindow.Left -= Delta
-            ClampOverlayToWorkArea()
-        End If
+        OverlayWindow.Left = AnchorRight - e.NewSize.Width
+        ClampOverlayToWorkArea()
+        AnchorRight = OverlayWindow.Left + e.NewSize.Width
     End Sub
 
     Private Sub OnOverlayMouseDown(sender As Object, e As MouseButtonEventArgs)
@@ -364,6 +414,7 @@ Public Module ModNeoLOverlay
             Settings.Set("NeoLOverlayLeft", CInt(Math.Round(OverlayWindow.Left)))
             Settings.Set("NeoLOverlayTop", CInt(Math.Round(OverlayWindow.Top)))
             LastWidth = OverlayWindow.ActualWidth
+            AnchorRight = OverlayWindow.Left + OverlayWindow.ActualWidth
         End If
     End Sub
 
@@ -405,11 +456,12 @@ Public Module ModNeoLOverlay
         If OverlayWindow Is Nothing OrElse RootBorder Is Nothing Then Return
         Select Case CurrentForm
             Case OverlayForm.Capsule
-                RootBorder.CornerRadius = New CornerRadius(999)
+                '半径精确等于高度一半（40/2）；999 远超半高会被 WPF 截断成不对称圆角
+                RootBorder.CornerRadius = New CornerRadius(20)
                 RootBorder.Background = BrushBg
                 RootBorder.Child = BuildCapsule()
             Case OverlayForm.Tools
-                RootBorder.CornerRadius = New CornerRadius(999)
+                RootBorder.CornerRadius = New CornerRadius(20)
                 RootBorder.Background = BrushBg
                 RootBorder.Child = BuildTools()
             Case OverlayForm.Card
@@ -425,7 +477,7 @@ Public Module ModNeoLOverlay
         Dim SelfSpeaking As Boolean = Speaking.Any(Function(m) m.IsSelf)
         Dim MicColor As Brush = If(ModNeoL.Voice.IsMuted, BrushRed, If(SelfSpeaking, BrushGreen, BrushText))
 
-        Dim Panel As New StackPanel With {.Orientation = Orientation.Horizontal, .Margin = New Thickness(12, 7, 14, 7)}
+        Dim Panel As New StackPanel With {.Orientation = Orientation.Horizontal, .Height = 38, .Margin = New Thickness(14, 0, 16, 0)}
         Panel.Children.Add(MakeIcon(IconMic, MicColor))
 
         If Speaking.Count > 0 Then
@@ -467,17 +519,11 @@ Public Module ModNeoLOverlay
             RootBorder.BorderBrush = BrushBorder
         End If
 
-        AddHandler Panel.MouseEnter, Sub()
-                                         If CurrentForm = OverlayForm.Capsule AndAlso Not IsDragging Then
-                                             CurrentForm = OverlayForm.Tools
-                                             RenderOverlay()
-                                         End If
-                                     End Sub
         Return Panel
     End Function
 
     Private Function BuildTools() As FrameworkElement
-        Dim Panel As New StackPanel With {.Orientation = Orientation.Horizontal, .Margin = New Thickness(18, 5, 18, 5)}
+        Dim Panel As New StackPanel With {.Orientation = Orientation.Horizontal, .Height = 38, .Margin = New Thickness(12, 0, 12, 0)}
         Dim MuteTip As String = If(ModNeoL.Voice.IsMuted, $"取消静音（{MuteKeyName}）", $"静音（{MuteKeyName}）")
         Dim ModeTip As String = If(ModNeoL.Voice.TransmitMode = VoiceTransmitMode.PushToTalk,
                                    $"切换为自由麦（当前按键说话 {PttKeyName}）", "切换为按键说话（当前自由麦）")
@@ -490,7 +536,8 @@ Public Module ModNeoLOverlay
                                           End Sub))
         Panel.Children.Add(MakeToolButton(IconExpand, "回到启动器语音页", BrushText, AddressOf GoToLauncherVoicePage))
         For Each Child As FrameworkElement In Panel.Children
-            Child.Margin = New Thickness(9, 0, 9, 0)
+            Child.Margin = New Thickness(6, 0, 6, 0)
+            Child.VerticalAlignment = VerticalAlignment.Center
         Next
         Return Panel
     End Function
