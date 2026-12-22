@@ -1,0 +1,22 @@
+{
+  "smoothscroll.config.hotbar.static_selector": "固定选择框",
+  "smoothscroll.config.creative_screen.speed": "速度",
+  "smoothscroll.config.creative_screen.compat_mode": "资源包兼容模式",
+  "smoothscroll.config.creative_screen.compat_mode.tooltip": "提升与部分资源包的兼容性，但可能会导致轻微的视觉显示异常。",
+  "smoothscroll.config.tooltip.hotbar_static_selector": "移动整个快捷栏而非选择框。此功能为实验性功能，如果难以移植可能会被移除。",
+  "smoothscroll.config.format.second": "%s：%s 秒",
+  "smoothscroll.config.touchpad": "触控板",
+  "smoothscroll.config.touchpad.inertia_deceleration": "惯性减速率",
+  "smoothscroll.config.touchpad.inertia_stop": "惯性停止阈值",
+  "smoothscroll.config.touchpad.inertia_start": "惯性触发阈值",
+  "smoothscroll.config.touchpad.threshold": "触控板判定阈值",
+  "smoothscroll.config.touchpad.time": "触控板时间阈值",
+  "smoothscroll.config.touchpad.inertia_deceleration.tooltip": "控制惯性滚动减速的快慢",
+  "smoothscroll.config.touchpad.inertia_stop.tooltip": "当惯性降至此值时，滚动将立即停止",
+  "smoothscroll.config.touchpad.inertia_start.tooltip": "触发惯性效果所需的最小滚动量",
+  "smoothscroll.config.touchpad.threshold.tooltip": "低于此值的滚动量将被视为触控板滚动",
+  "smoothscroll.config.touchpad.time.tooltip": "滚动事件触发间隔需快于此值，才能延续被判定为触控板滚动的状态",
+  "smoothscroll.config.value.no_deceleration": "咻——！",
+  "smoothscroll.config.touchpad.expect_merged": "预期合并的滚动值",
+  "smoothscroll.config.touchpad.expect_merged.tooltip": "是否预期快速的鼠标滚轮事件会被合并。在 Windows 上默认启用。这会降低触控板与鼠标滚动区分的可靠性。"
+}

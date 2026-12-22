@@ -140,7 +140,7 @@ LOCAL_MODS = [
 # group=core 定死不可关，完整版轻量版都装；category=resourcepack 由启动器首次同步默认启用。
 # (stem, 中文名, note, 源目录, zip 文件名, 版本)
 LOCAL_RESOURCEPACKS = [
-    ("neol-zh", "森域长物汉化包", "Sodium/Xaero 世界地图等无中文模组简体中文", "zh-pack", "NeoL-ZhPack.zip", "1.0.0"),
+    ("neol-zh", "森域长物汉化包", "Sodium/Xaero 地图/JEI 等模组简体中文补译", "zh-pack", "NeoL-ZhPack.zip", "1.1.0"),
 ]
 
 def build_local_resourcepack_entries():
@@ -370,9 +370,10 @@ def main():
         manifest["files"] = [f for f in manifest["files"] if f.get("id") not in ids] + entries
         manifest["packVersion"] = args.pack_version
         manifest["updatedAt"] = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
-        manifest["changelog"] = ("整合包 " + args.pack_version + "：新增森域长物汉化包（Sodium、Xaero 世界地图、"
-                                 "轻量物品整理、聊天动画、原理图预览简体中文，完整版与轻量版均含）；"
-                                 "本次为强制更新，同步后才能启动游戏。已装玩家需在游戏资源包设置里手动启用一次汉化包。")
+        manifest["changelog"] = ("整合包 " + args.pack_version + "：汉化包第二批补译（JEI、Xaero 小地图、OK Zoomer、"
+                                 "平滑滚动、脚步声、Flashback 缺译词条补齐简体中文，完整版与轻量版均含）；"
+                                 "本次为强制更新，同步后才能启动游戏。已启用汉化包的玩家同步后自动生效；"
+                                 "未启用的已装玩家需在游戏资源包设置里手动启用一次汉化包。")
         manifest["configs"] = build_configs()
         Path(args.out).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote {args.out}: packVersion={args.pack_version}, {len(manifest['files'])} files, {len(manifest['configs'])} configs")
