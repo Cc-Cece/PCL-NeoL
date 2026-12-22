@@ -1,9 +1,9 @@
 {
   "version": 1,
   "announcement": {
-    "date": "2026-12-20",
-    "title": "森域长物",
-    "text": "欢迎来到森域长物！整合包2.2：光影按显卡分档默认启用、资源包默认启用；下载三源自动测速选最快；游戏目录固定非系统盘，升级后点一键下载同步到新位置（旧目录保留未删）。"
+    "date": "2026-12-22",
+    "title": "更新公告",
+    "text": "整合包 2.3.4 新增汉化包：Sodium、Xaero 世界地图、轻量物品整理、聊天动画、原理图预览界面变简体中文。下次开始游戏自动同步；已装玩家同步后请在游戏「选项→资源包」里手动启用一次「NeoL-ZhPack」。"
   },
   "server": {
     "name": "森域长物 · CSUFTMC",
@@ -24,7 +24,7 @@
   ],
   "pack": {
     "manifestUrl": "http://47.122.127.164:8707/manifest.json",
-    "forceUpdate": false
+    "forceUpdate": true
   },
   "launcher": {
     "latestVersion": "1.3.7",

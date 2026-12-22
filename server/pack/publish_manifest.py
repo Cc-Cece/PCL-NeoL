@@ -123,7 +123,58 @@ CONFIGS = [
     ("config/detailarmorbar.json", "merge", 1, "detail-armor-bar"),
     ("config/fallingleaves2.json", "merge", 1, "fallingleaves"),
     ("config/presencefootsteps/userconfig.json5", "default", 1, "presence-footsteps"),
+    # ChatImage 图床中转配置：merge 把中转地址/共用令牌等键合并进已有配置（覆盖同名键），
+    # 版本升级才重推（令牌轮换时升版本）。内容含共用中转令牌，勿提交公开仓库。
+    ("config/chatimage-imagehost.json", "merge", 1, "chatimage"),
+    # ChatImage 图片显示尺寸：merge 只覆盖 limitWidth/limitHeight 两键，统一预览大小。
+    ("config/chatimageconfig.json", "merge", 1, "chatimage"),
 ]
+
+# 本地模组（无 Modrinth 直链，jar 存 local-mods/，只走森域长物镜像分发）
+# (stem, 中文名, group, note, local-mods 下文件名, 版本)
+LOCAL_MODS = [
+    ("chatimage", "聊天图片 ChatImage", "core", "QQ 图片悬浮预览，粘贴/选图发图", "ChatImage-1.4.7-port.7+26.3.jar", "1.4.7-port.7+26.3"),
+]
+
+# 本地资源包（自制，源文件在 zh-pack/，打包 zip 只走森域长物镜像分发）
+# group=core 定死不可关，完整版轻量版都装；category=resourcepack 由启动器首次同步默认启用。
+# (stem, 中文名, note, 源目录, zip 文件名, 版本)
+LOCAL_RESOURCEPACKS = [
+    ("neol-zh", "森域长物汉化包", "Sodium/Xaero 世界地图等无中文模组简体中文", "zh-pack", "NeoL-ZhPack.zip", "1.0.0"),
+]
+
+def build_local_resourcepack_entries():
+    """把 LOCAL_RESOURCEPACKS 源目录确定性打包为 zip（写 local-resourcepacks/），生成清单条目。"""
+    import io, zipfile
+    entries = []
+    for stem, name, note, src_dir, filename, version in LOCAL_RESOURCEPACKS:
+        base = Path(__file__).with_name(src_dir)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            for p in sorted(base.rglob("*")):
+                if p.is_file():
+                    info = zipfile.ZipInfo(p.relative_to(base).as_posix(), date_time=(2026, 1, 1, 0, 0, 0))
+                    info.compress_type = zipfile.ZIP_DEFLATED
+                    info.external_attr = 0o644 << 16
+                    z.writestr(info, p.read_bytes())
+        data = buf.getvalue()
+        out = Path(__file__).with_name("local-resourcepacks") / filename
+        out.parent.mkdir(exist_ok=True)
+        out.write_bytes(data)
+        sha256 = hashlib.sha256(data).hexdigest()
+        sha512 = hashlib.sha512(data).hexdigest()
+        neol = NEOL_MIRROR_BASE + sha256 + "/" + urllib.parse.quote(filename)
+        print(f"OK local resourcepack {stem}: {version} {len(data)} bytes sha256={sha256}")
+        entries.append({
+            "id": stem, "name": name, "group": "core",
+            "presetFull": True, "presetLite": True,
+            "note": note,
+            "path": f"resourcepacks/{filename}", "url": neol,
+            "urls": {"official": neol, "mcim": neol, "neol": neol},
+            "sha256": sha256, "sha512": sha512, "size": len(data), "category": "resourcepack",
+            "modrinth": {"project": "", "version": version, "versionId": "", "filename": filename},
+        })
+    return entries
 
 # 光影包（完整版装、轻量版不装；默认启用按显卡分档由启动器首次同步写入）
 # (id, slug, 中文名, group, note)
@@ -285,6 +336,8 @@ def main():
                     help="复用现有 manifest 的模组条目，只重新拉光影/资源包与配置")
     ap.add_argument("--configs-only", action="store_true",
                     help="只把 config-presets 嵌入现有 manifest 并升版本，不重新拉模组")
+    ap.add_argument("--local-resourcepacks-only", action="store_true",
+                    help="只把本地资源包（汉化包）打包并更新现有 manifest 条目+升版本，不重新拉模组")
     ap.add_argument("--add-urls", action="store_true",
                     help="只给现有 manifest 每文件补三条下载路径（official/mcim/neol），不重新拉模组、不升版本")
     ap.add_argument("--push-mirror", action="store_true",
@@ -309,6 +362,20 @@ def main():
         manifest["configs"] = build_configs()
         Path(args.out).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"Wrote {args.out}: packVersion={args.pack_version}, {len(manifest['configs'])} configs embedded, {len(manifest['files'])} files unchanged")
+        return 0
+    if args.local_resourcepacks_only:
+        manifest = json.loads(Path(args.out).read_text(encoding="utf-8"))
+        entries = build_local_resourcepack_entries()
+        ids = {e["id"] for e in entries}
+        manifest["files"] = [f for f in manifest["files"] if f.get("id") not in ids] + entries
+        manifest["packVersion"] = args.pack_version
+        manifest["updatedAt"] = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec="seconds")
+        manifest["changelog"] = ("整合包 " + args.pack_version + "：新增森域长物汉化包（Sodium、Xaero 世界地图、"
+                                 "轻量物品整理、聊天动画、原理图预览简体中文，完整版与轻量版均含）；"
+                                 "本次为强制更新，同步后才能启动游戏。已装玩家需在游戏资源包设置里手动启用一次汉化包。")
+        manifest["configs"] = build_configs()
+        Path(args.out).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"Wrote {args.out}: packVersion={args.pack_version}, {len(manifest['files'])} files, {len(manifest['configs'])} configs")
         return 0
     loader_version = latest_stable_loader()
     print(f"Fabric Loader latest stable: {loader_version}")
@@ -369,11 +436,32 @@ def main():
                 "modrinth": {"project": slug, "version": version["version_number"],
                              "versionId": version["id"], "filename": f["filename"]},
             })
+    # 本地模组：jar 在 local-mods/，三条路径都指向森域长物镜像（发布前先把 jar 传到镜像对应 sha256 目录）
+    for stem, name, group, note, filename, version in LOCAL_MODS:
+        if any(f["id"] == stem for f in files):
+            continue
+        data = (Path(__file__).with_name("local-mods") / filename).read_bytes()
+        sha256 = hashlib.sha256(data).hexdigest()
+        sha512 = hashlib.sha512(data).hexdigest()
+        neol = NEOL_MIRROR_BASE + sha256 + "/" + urllib.parse.quote(f"{stem}.jar")
+        print(f"OK local {stem}: {version} {len(data)} bytes sha256={sha256}")
+        files.append({
+            "id": stem, "name": name, "group": group,
+            "presetFull": group in ("core", "decor", "scenery", "building"),
+            "presetLite": group == "core",
+            "note": note,
+            "path": f"mods/{stem}.jar", "url": neol,
+            "urls": {"official": neol, "mcim": neol, "neol": neol},
+            "sha256": sha256, "sha512": sha512, "size": len(data), "category": "mod",
+            "modrinth": {"project": "", "version": version, "versionId": "", "filename": filename},
+        })
+    files += [e for e in build_local_resourcepack_entries()
+              if not any(f["id"] == e["id"] for f in files)]
     now = datetime.now(timezone(timedelta(hours=8)))
     manifest = {
         "packVersion": args.pack_version,
         "updatedAt": now.isoformat(timespec="seconds"),
-        "changelog": "整合包 2.2.0：分类重构（一级模组/光影包/资源包/配置预置，二级功能分类，三级逐个勾选）；新增 5 个光影包（完整版首次同步按显卡分档默认启用，检测不到显卡不启用）与 6 个资源包（默认启用）；远程配置第二批 12 份。轻量版只装核心模组。下载走 PCL 下载引擎，三条路径（Modrinth 官方/MCIM 镜像/森域长物镜像）自动测速选最快、失败自动切换，下载卡可手动选源。",
+        "changelog": "整合包 " + args.pack_version + "：新增聊天图片 ChatImage（完整版与轻量版均含），QQ 群图片悬浮预览、粘贴/选图发图；本次为强制更新，同步后才能启动游戏。",
         "minecraft": GAME_VERSION,
         "loader": {"type": "fabric", "version": loader_version},
         "server": {"name": "森域长物", "address": "play.akihito.dpdns.org"},

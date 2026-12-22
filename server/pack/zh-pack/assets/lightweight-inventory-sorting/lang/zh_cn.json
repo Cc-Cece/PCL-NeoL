@@ -1,0 +1,29 @@
+{
+  "key.lightweight-inventory-sorting.sort": "整理当前容器",
+  "key.category.lightweight-inventory-sorting.lightweight-inventory-sorting": "Lightweight Inventory Sorting",
+
+  "resourcepack.lightweight-inventory-sorting.dark_mode": "LIS — 深色模式",
+
+  "category.lightweight-inventory-sorting.title": "Lightweight Inventory Sorting",
+
+  "category.lightweight-inventory-sorting.general": "常规设置",
+
+  "category.lightweight-inventory-sorting.sort-options": "整理选项",
+  "category.lightweight-inventory-sorting.sort-type": "排序方式",
+  "category.lightweight-inventory-sorting.sort-type-tooltip": "物品索引（创造模式物品栏顺序）、字母数字顺序（A-Z）或原始 ID",
+  "category.lightweight-inventory-sorting.reverse-sort": "反向排序",
+  "category.lightweight-inventory-sorting.reverse-sort-tooltip": "物品索引（创造模式物品栏顺序）、字母数字顺序（A-Z）或原始 ID",
+  "category.lightweight-inventory-sorting.sort-delay": "整理延迟",
+  "category.lightweight-inventory-sorting.sort-delay-tooltip": "增加整理步骤之间的延迟（有助于解决多人服务器报错）",
+
+  "category.lightweight-inventory-sorting.button-options": "按钮选项",
+  "category.lightweight-inventory-sorting.button-size": "按钮大小",
+  "category.lightweight-inventory-sorting.inventory-x": "物品栏 X 轴偏移",
+  "category.lightweight-inventory-sorting.inventory-x-tooltip": "正值向右移动，负值向左移动",
+  "category.lightweight-inventory-sorting.inventory-y": "物品栏 Y 轴偏移",
+  "category.lightweight-inventory-sorting.inventory-y-tooltip": "正值向下移动，负值向上移动",
+  "category.lightweight-inventory-sorting.container-x": "容器 X 轴偏移",
+  "category.lightweight-inventory-sorting.container-x-tooltip": "正值向右移动，负值向左移动",
+  "category.lightweight-inventory-sorting.container-y": "容器 Y 轴偏移",
+  "category.lightweight-inventory-sorting.container-y-tooltip": "正值向下移动，负值向上移动"
+}
