@@ -292,6 +292,10 @@ namespace NeoLCore
         /// <summary>资源包默认启用是否已写入 options 一次（只写首次，不覆盖玩家自加包）。</summary>
         [JsonProperty("resourcePacksDefaultApplied")]
         public bool ResourcePacksDefaultApplied { get; set; }
+
+        /// <summary>汉化资源包（neol-zh）默认启用是否已并入 options 一次（仅补齐一次，不覆盖玩家选择）。</summary>
+        [JsonProperty("zhPackApplied")]
+        public bool ZhPackApplied { get; set; }
     }
 
     public sealed class PackSyncProgressEventArgs : EventArgs
@@ -758,6 +762,7 @@ namespace NeoLCore
                 // 首次默认：资源包启用列表 + 光影按显卡分档启用（只写一次，不覆盖玩家选择）
                 var shaderApplied = localState.ShaderDefaultApplied;
                 var rpApplied = localState.ResourcePacksDefaultApplied;
+                var zhPackApplied = localState.ZhPackApplied;
                 if (result.FailedFiles.Count == 0)
                 {
                     try
@@ -769,6 +774,15 @@ namespace NeoLCore
                     {
                         // 默认启用失败不影响同步本身，下次同步再试
                     }
+
+                    try
+                    {
+                        ApplyZhPackDefault(fullGameDir, manifest, selectedIds, ref zhPackApplied);
+                    }
+                    catch
+                    {
+                        // 汉化包默认启用失败不影响同步本身，下次同步再试
+                    }
                 }
 
                 // 持久化本地状态
@@ -779,7 +793,8 @@ namespace NeoLCore
                     ManagedFiles = newManaged,
                     ConfigVersions = newConfigVersions,
                     ShaderDefaultApplied = shaderApplied,
-                    ResourcePacksDefaultApplied = rpApplied
+                    ResourcePacksDefaultApplied = rpApplied,
+                    ZhPackApplied = zhPackApplied
                 };
                 SaveLocalState(fullGameDir, updatedState);
 
@@ -912,6 +927,46 @@ namespace NeoLCore
                     }
                 }
             }
+        }
+
+        private const string ZhPackId = "neol-zh";
+
+        /// <summary>
+        /// 汉化资源包（id=neol-zh）默认启用补齐：针对已安装旧版（resourcePacksDefaultApplied 已置位）的玩家，
+        /// 仅在标志未置位、清单含 id=neol-zh 且被选中、options.txt 存在时把该包并入 resourcePacks 列表，
+        /// 复用 MergeResourcePacksOption（只加不删、保留顺序、不重复）；成功后置位，options.txt 不存在时不置位以便下次再试。
+        /// </summary>
+        internal static void ApplyZhPackDefault(string gameDir, PackManifest manifest,
+            ISet<string>? selectedIds, ref bool zhPackApplied)
+        {
+            if (zhPackApplied || manifest?.Files == null)
+                return;
+
+            var zhPack = manifest.Files.FirstOrDefault(f => f != null &&
+                string.Equals(f.Id, ZhPackId, StringComparison.OrdinalIgnoreCase));
+            if (zhPack == null)
+                return;
+
+            var isPicked = selectedIds == null ||
+                           string.IsNullOrWhiteSpace(zhPack.Id) ||
+                           string.Equals(zhPack.Group, "core", StringComparison.OrdinalIgnoreCase) ||
+                           selectedIds.Contains(zhPack.Id);
+            if (!isPicked)
+                return;
+
+            var fileName = Path.GetFileName((zhPack.Path ?? string.Empty).Replace('\\', '/'));
+            if (string.IsNullOrWhiteSpace(fileName))
+                return;
+
+            var optionsPath = Path.Combine(gameDir, "options.txt");
+            if (!File.Exists(optionsPath))
+                return;
+
+            var text = File.ReadAllText(optionsPath, Encoding.UTF8);
+            var updated = MergeResourcePacksOption(text, new[] { "file/" + fileName });
+            if (!string.Equals(updated, text, StringComparison.Ordinal))
+                WriteTextAtomic(optionsPath, updated);
+            zhPackApplied = true;
         }
 
         private static bool HasShaderPackChoice(string irisProperties)
