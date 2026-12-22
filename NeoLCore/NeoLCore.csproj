@@ -28,6 +28,17 @@
 		</Reference>
 	</ItemGroup>
 
+	<ItemGroup>
+		<None Remove="Native\opus64.dll" />
+		<None Remove="Native\opus32.dll" />
+		<EmbeddedResource Include="Native\opus64.dll">
+			<LogicalName>NeoLCore.Native.opus64.dll</LogicalName>
+		</EmbeddedResource>
+		<EmbeddedResource Include="Native\opus32.dll">
+			<LogicalName>NeoLCore.Native.opus32.dll</LogicalName>
+		</EmbeddedResource>
+	</ItemGroup>
+
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
 		<DefineConstants>$(DefineConstants);SNAPSHOT</DefineConstants>
 	</PropertyGroup>

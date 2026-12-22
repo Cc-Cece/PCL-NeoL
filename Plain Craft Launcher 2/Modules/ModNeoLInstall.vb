@@ -163,6 +163,7 @@ Public Module ModNeoLInstall
     End Function
 
     Private Function GetManifestUrl() As String
+        ModNeoL.EnsureMigrationSwitchAtLoaded()
         Try
             Dim Url As String = NeoLCore.RemoteConfig.Current?.Pack?.ManifestUrl
             If Not String.IsNullOrWhiteSpace(Url) Then Return Url.Trim()

@@ -1,9 +1,12 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Threading;
 using MumbleProto;
 using MumbleSharp;
@@ -69,6 +72,11 @@ namespace NeoLCore
         private const int PlaybackLatencyMs = 80;
         private const int PlaybackBufferCount = 3;
 
+        private static readonly object NativeExtractLock = new object();
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool SetDllDirectory(string lpPathName);
+
         private readonly object _lifecycleLock = new object();
         private readonly object _audioLock = new object();
         private readonly ConcurrentDictionary<uint, WaveOutEvent> _players = new ConcurrentDictionary<uint, WaveOutEvent>();
@@ -82,6 +90,8 @@ namespace NeoLCore
 
         private string _host = string.Empty;
         private int _port;
+        private string _fallbackHost = string.Empty;
+        private int _fallbackPort;
         private string _username = string.Empty;
         private string _password = string.Empty;
 
@@ -237,7 +247,8 @@ namespace NeoLCore
             return (name, false);
         }
 
-        public void Connect(string host, int port, string username, string password = "", bool isAdmin = false)
+        public void Connect(string host, int port, string username, string password = "", bool isAdmin = false,
+            string fallbackHost = "", int fallbackPort = 0)
         {
             if (_disposed)
             {
@@ -258,6 +269,11 @@ namespace NeoLCore
 
                 _host = host.Trim();
                 _port = port;
+                var fbHost = (fallbackHost ?? string.Empty).Trim();
+                bool hasValidFallback = fbHost.Length > 0 && fallbackPort > 0
+                    && !(string.Equals(fbHost, _host, StringComparison.OrdinalIgnoreCase) && fallbackPort == _port);
+                _fallbackHost = hasValidFallback ? fbHost : string.Empty;
+                _fallbackPort = hasValidFallback ? fallbackPort : 0;
                 _username = username.Trim() + (isAdmin ? AdminSuffix : string.Empty);
                 _password = password ?? string.Empty;
                 _shouldStayConnected = true;
@@ -317,33 +333,54 @@ namespace NeoLCore
 
         private void RunConnectionLoop(CancellationToken ct)
         {
+            if (!TryEnsureOpusNativeLibrary(out string? nativeError))
+            {
+                string msg = string.IsNullOrWhiteSpace(nativeError)
+                    ? "语音组件初始化失败：无法释放原生 opus.dll"
+                    : $"语音组件初始化失败：{nativeError}";
+                Log(msg);
+                _shouldStayConnected = false;
+                ReportStatus(VoiceConnectionState.Disconnected, msg, isError: true);
+                return;
+            }
+
             int reconnectAttempt = 0;
+            bool hasFallback = _fallbackHost.Length > 0 && _fallbackPort > 0;
+            bool activeIsFallback = false;
+            bool switchedInCurrentCycle = false;
 
             while (_shouldStayConnected && !ct.IsCancellationRequested)
             {
+                string curHost = activeIsFallback ? _fallbackHost : _host;
+                int curPort = activeIsFallback ? _fallbackPort : _port;
                 bool isReconnect = reconnectAttempt > 0;
-                ReportStatus(
-                    isReconnect ? VoiceConnectionState.Reconnecting : VoiceConnectionState.Connecting,
-                    isReconnect ? $"正在尝试重新连接语音服务器（第 {reconnectAttempt} 次）..." : $"正在连接语音服务器 {_host}:{_port}...");
+
+                if (!switchedInCurrentCycle)
+                {
+                    ReportStatus(
+                        isReconnect ? VoiceConnectionState.Reconnecting : VoiceConnectionState.Connecting,
+                        isReconnect ? $"正在尝试重新连接语音服务器（第 {reconnectAttempt} 次）..." : $"正在连接语音服务器 {curHost}:{curPort}...");
+                }
 
                 string? rejectReason = null;
+                bool connectedThisAttempt = false;
 
                 try
                 {
-                    var ip = ResolveIpv4(_host);
+                    var ip = ResolveIpv4(curHost);
                     if (ip == null)
                     {
-                        throw new Exception($"无法解析服务器地址：{_host}");
+                        throw new Exception($"无法解析服务器地址：{curHost}");
                     }
 
                     var proto = new NeoLMumbleProtocol(this);
-                    var conn = new MumbleConnection(new IPEndPoint(ip, _port), proto, voiceSupport: true);
+                    var conn = new MumbleConnection(new IPEndPoint(ip, curPort), proto, voiceSupport: true);
 
                     _protocol = proto;
                     _connection = conn;
 
                     // SNI 只用主机名，避免把用户名拼进 TLS serverName 造成非法 SNI
-                    var serverName = _host;
+                    var serverName = curHost;
                     conn.Connect(_username, _password, Array.Empty<string>(), serverName);
 
                     // 等待 ServerSync 完成握手
@@ -369,8 +406,10 @@ namespace NeoLCore
                     }
                     else if (!ct.IsCancellationRequested && _shouldStayConnected && proto.ReceivedServerSync)
                     {
+                        connectedThisAttempt = true;
                         reconnectAttempt = 0;
-                        Log($"语音已连接 {_host}:{_port}，用户 {_username}，频道 {proto.LocalUser?.Channel?.Name}");
+                        switchedInCurrentCycle = false;
+                        Log($"语音已连接 {curHost}:{curPort}，用户 {_username}，频道 {proto.LocalUser?.Channel?.Name}");
                         SyncLocalMuteToServer();
                         StartRecordingSafe();
 
@@ -409,8 +448,9 @@ namespace NeoLCore
                 }
                 catch (Exception ex)
                 {
-                    Log($"语音连接异常（{_host}:{_port}，用户 {_username}）：{ex}");
-                    if (_shouldStayConnected && !ct.IsCancellationRequested)
+                    Log($"语音连接异常（{curHost}:{curPort}，用户 {_username}）：{ex}");
+                    bool willTryFallbackNow = !connectedThisAttempt && hasFallback && !switchedInCurrentCycle;
+                    if (_shouldStayConnected && !ct.IsCancellationRequested && !willTryFallbackNow)
                     {
                         ReportStatus(VoiceConnectionState.Reconnecting, $"语音连接中断：{ex.Message}", isError: true);
                     }
@@ -431,6 +471,29 @@ namespace NeoLCore
 
                 if (!_shouldStayConnected || ct.IsCancellationRequested)
                     break;
+
+                // 主地址连接失败且配置了备用地址：立即自动切换备用地址尝试一次（不等待重连退避）
+                if (!connectedThisAttempt && hasFallback && !switchedInCurrentCycle)
+                {
+                    activeIsFallback = !activeIsFallback;
+                    switchedInCurrentCycle = true;
+                    string nextHost = activeIsFallback ? _fallbackHost : _host;
+                    int nextPort = activeIsFallback ? _fallbackPort : _port;
+                    Log($"语音地址 {curHost}:{curPort} 连接失败，自动切换备用地址 {nextHost}:{nextPort}");
+                    ReportStatus(
+                        isReconnect ? VoiceConnectionState.Reconnecting : VoiceConnectionState.Connecting,
+                        activeIsFallback
+                            ? $"主语音地址不可达，正在尝试备用地址 {nextHost}:{nextPort}..."
+                            : $"备用语音地址不可达，正在尝试主地址 {nextHost}:{nextPort}...");
+                    continue;
+                }
+
+                // 若本轮主备均失败，下一轮重连恢复先试主地址再试备用地址
+                if (!connectedThisAttempt && hasFallback && switchedInCurrentCycle)
+                {
+                    activeIsFallback = false;
+                    switchedInCurrentCycle = false;
+                }
 
                 // 断线自动重连：3s -> 5s -> 10s
                 reconnectAttempt++;
@@ -781,6 +844,239 @@ namespace NeoLCore
 
             var addresses = Dns.GetHostAddresses(host);
             return addresses.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
+        }
+
+        /// <summary>
+        /// 在创建 MumbleSharp 协议/连接前确保当前进程位数的原生 opus.dll 已释放就位。
+        /// 优先释放到 exe 目录（Audio/Codecs/Opus/Libs/{64bit|32bit}/opus.dll 与根目录 opus.dll），
+        /// 不可写时回退到 %LOCALAPPDATA%/PCL-NeoL/native/ 同结构并调用 SetDllDirectory 指向该目录。
+        /// </summary>
+        private bool TryEnsureOpusNativeLibrary(out string? errorMessage)
+        {
+            errorMessage = null;
+            try
+            {
+                lock (NativeExtractLock)
+                {
+                    bool is64Bit = Environment.Is64BitProcess;
+                    string bitFolder = is64Bit ? "64bit" : "32bit";
+                    string resourceFileName = is64Bit ? "opus64.dll" : "opus32.dll";
+                    string resourceName = $"NeoLCore.Native.{resourceFileName}";
+
+                    if (!TryLoadEmbeddedOpusBytes(resourceName, resourceFileName, out byte[]? dllBytes, out string? resourceError))
+                    {
+                        errorMessage = resourceError ?? $"无法读取内嵌原生库 {resourceName}";
+                        return false;
+                    }
+
+                    string? exeDir = ResolveExeDirectory();
+                    string? exeError = null;
+                    if (!string.IsNullOrWhiteSpace(exeDir))
+                    {
+                        if (TryExtractOpusToBaseDirectory(exeDir!, bitFolder, dllBytes!, out bool extractedAny, out exeError))
+                        {
+                            if (extractedAny)
+                            {
+                                Log($"已释放原生 opus.dll（{bitFolder}）到启动器目录：{exeDir!.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)}");
+                            }
+
+                            return true;
+                        }
+
+                        Log($"释放 opus.dll 到启动器目录失败（{exeDir}），将回退到本地数据目录：{exeError}");
+                    }
+                    else
+                    {
+                        exeError = "无法获取启动器所在目录";
+                        Log("无法获取启动器所在目录，将回退到本地数据目录释放 opus.dll");
+                    }
+
+                    string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    if (string.IsNullOrWhiteSpace(localAppData))
+                    {
+                        localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? string.Empty;
+                    }
+
+                    if (string.IsNullOrWhiteSpace(localAppData))
+                    {
+                        errorMessage = $"启动器目录不可写（{exeError}），且无法定位 %LOCALAPPDATA% 目录";
+                        return false;
+                    }
+
+                    string fallbackBaseDir = Path.Combine(localAppData, "PCL-NeoL", "native");
+                    if (!TryExtractOpusToBaseDirectory(fallbackBaseDir, bitFolder, dllBytes!, out _, out string? fallbackError))
+                    {
+                        errorMessage = $"释放 opus.dll 失败（启动器目录：{exeError}；回退目录：{fallbackError}）";
+                        return false;
+                    }
+
+                    string trimmedFallbackDir = fallbackBaseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    if (!SetDllDirectory(trimmedFallbackDir))
+                    {
+                        int win32Error = Marshal.GetLastWin32Error();
+                        errorMessage = $"设置原生库搜索路径失败（SetDllDirectory 错误码 {win32Error}，路径：{trimmedFallbackDir}）";
+                        return false;
+                    }
+
+                    Log($"已使用回退目录中的原生 opus.dll（{bitFolder}）并设置 SetDllDirectory：{trimmedFallbackDir}");
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                errorMessage = $"初始化原生 opus.dll 异常：{ex.Message}";
+                Log($"初始化原生 opus.dll 发生未预期异常：{ex}");
+                return false;
+            }
+        }
+
+        private static bool TryLoadEmbeddedOpusBytes(string expectedResourceName, string resourceFileName, out byte[]? bytes, out string? error)
+        {
+            bytes = null;
+            error = null;
+            try
+            {
+                var assembly = typeof(VoiceClient).Assembly;
+                Stream? stream = assembly.GetManifestResourceStream(expectedResourceName);
+                if (stream == null)
+                {
+                    string? matched = assembly.GetManifestResourceNames()
+                        .FirstOrDefault(n => n.EndsWith("." + resourceFileName, StringComparison.OrdinalIgnoreCase)
+                                          || string.Equals(n, resourceFileName, StringComparison.OrdinalIgnoreCase));
+                    if (matched != null)
+                    {
+                        stream = assembly.GetManifestResourceStream(matched);
+                    }
+                }
+
+                if (stream == null)
+                {
+                    error = $"程序集未内嵌原生库资源 {expectedResourceName}";
+                    return false;
+                }
+
+                using (stream)
+                using (var ms = new MemoryStream())
+                {
+                    stream.CopyTo(ms);
+                    var data = ms.ToArray();
+                    if (data.Length == 0)
+                    {
+                        error = $"内嵌原生库资源 {expectedResourceName} 内容为空";
+                        return false;
+                    }
+
+                    bytes = data;
+                    return true;
+                }
+            }
+            catch (Exception ex)
+            {
+                error = $"读取内嵌原生库资源 {expectedResourceName} 失败：{ex.Message}";
+                return false;
+            }
+        }
+
+        private static string? ResolveExeDirectory()
+        {
+            string? baseDir = AppDomain.CurrentDomain.BaseDirectory;
+            if (!string.IsNullOrWhiteSpace(baseDir))
+                return baseDir;
+
+            try
+            {
+                string? mainModulePath = Process.GetCurrentProcess().MainModule?.FileName;
+                if (!string.IsNullOrWhiteSpace(mainModulePath))
+                    return Path.GetDirectoryName(mainModulePath);
+            }
+            catch
+            {
+            }
+
+            return null;
+        }
+
+        private static bool TryExtractOpusToBaseDirectory(string baseDir, string bitFolder, byte[] dllBytes, out bool extractedAny, out string? error)
+        {
+            extractedAny = false;
+            error = null;
+            try
+            {
+                string structuredPath = Path.Combine(baseDir, "Audio", "Codecs", "Opus", "Libs", bitFolder, "opus.dll");
+                string rootPath = Path.Combine(baseDir, "opus.dll");
+
+                bool wroteStructured = EnsureFileExtracted(structuredPath, dllBytes);
+                bool wroteRoot = EnsureFileExtracted(rootPath, dllBytes);
+                extractedAny = wroteStructured || wroteRoot;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+        }
+
+        private static bool EnsureFileExtracted(string targetPath, byte[] expectedBytes)
+        {
+            if (IsFileMatchingSize(targetPath, expectedBytes.Length))
+                return false;
+
+            string? dir = Path.GetDirectoryName(targetPath);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            string tempPath = targetPath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(tempPath, expectedBytes);
+
+                if (File.Exists(targetPath))
+                {
+                    if (IsFileMatchingSize(targetPath, expectedBytes.Length))
+                        return false;
+
+                    File.Copy(tempPath, targetPath, overwrite: true);
+                }
+                else
+                {
+                    File.Move(tempPath, targetPath);
+                }
+
+                return true;
+            }
+            catch (IOException)
+            {
+                if (IsFileMatchingSize(targetPath, expectedBytes.Length))
+                    return false;
+
+                throw;
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                {
+                    try { File.Delete(tempPath); } catch { }
+                }
+            }
+        }
+
+        private static bool IsFileMatchingSize(string path, long expectedLength)
+        {
+            try
+            {
+                if (!File.Exists(path))
+                    return false;
+
+                var info = new FileInfo(path);
+                return info.Length == expectedLength;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private void PublishMembersSnapshot()

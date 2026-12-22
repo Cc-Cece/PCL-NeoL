@@ -1,36 +1,39 @@
 {
-  "version": 1,
-  "announcement": {
-    "date": "2026-12-22",
-    "title": "更新公告",
-    "text": "整合包 2.3.5 汉化包第二批：JEI、Xaero 小地图、OK Zoomer、平滑滚动、脚步声、Flashback 缺译词条补齐简体中文。启动器更新到 1.3.8 后，下次开始游戏同步会自动启用汉化包 NeoL-ZhPack，不用手动启用。"
-  },
-  "server": {
-    "name": "森域长物 · CSUFTMC",
-    "address": "play.akihito.dpdns.org",
-    "port": 25565
-  },
-  "cardsNew": [
-    "download",
-    "server",
-    "voice",
-    "announcement"
-  ],
-  "cardsVeteran": [
-    "announcement",
-    "server",
-    "voice",
-    "download"
-  ],
-  "pack": {
-    "manifestUrl": "http://47.122.127.164:8707/manifest.json",
-    "forceUpdate": true
-  },
-  "launcher": {
-    "latestVersion": "1.3.8",
-    "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
-    "sha256": "1afd6de5e16dcb6341cb9d6e473d24819ad260e1255ec6026b09543a260b49e9",
-    "forceUpdate": false,
-    "changelog": "1.3.8：同步时自动启用汉化资源包 NeoL-ZhPack，已装玩家不用再手动去资源包里启用（只补齐一次，不覆盖玩家自己的资源包选择）。"
-  }
+ "version": 1,
+ "announcement": {
+  "date": "2026-12-22",
+  "title": "更新公告",
+  "text": "整合包 2.3.5 汉化包第二批：JEI、Xaero 小地图、OK Zoomer、平滑滚动、脚步声、Flashback 缺译词条补齐简体中文。启动器更新到 1.3.8 后，下次开始游戏同步会自动启用汉化包 NeoL-ZhPack，不用手动启用。"
+ },
+ "server": {
+  "name": "森域长物 · CSUFTMC",
+  "address": "play.akihito.dpdns.org",
+  "port": 25565
+ },
+ "cardsNew": [
+  "download",
+  "server",
+  "voice",
+  "announcement"
+ ],
+ "cardsVeteran": [
+  "announcement",
+  "server",
+  "voice",
+  "download"
+ ],
+ "pack": {
+  "manifestUrl": "http://47.122.127.164:8707/manifest.json",
+  "forceUpdate": true
+ },
+ "launcher": {
+  "latestVersion": "1.4.0",
+  "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
+  "sha256": "5e4c74173b1d642616eba842e66f2631514882dc86f93e02311ba5166be16957",
+  "forceUpdate": true,
+  "changelog": "1.4.0：修复点击连接语音概率闪退（opus 原生库内嵌）；整合包与语音支持新旧服务器双端点，12月24日05:00自动切换到新服务器 pcl.insar.top。本版为强制更新。"
+ },
+ "migration": {
+  "switchAt": "2026-12-24T05:00:00+08:00"
+ }
 }

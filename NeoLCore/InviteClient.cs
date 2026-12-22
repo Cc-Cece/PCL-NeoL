@@ -18,6 +18,8 @@ namespace NeoLCore
         public bool Admin { get; set; }
         public string MumbleHost { get; set; } = string.Empty;
         public int MumblePort { get; set; }
+        public string MumbleFallbackHost { get; set; } = string.Empty;
+        public int MumbleFallbackPort { get; set; }
         public string ErrorMessage { get; set; } = string.Empty;
     }
 
@@ -107,13 +109,20 @@ namespace NeoLCore
                     };
                 }
 
+                var mumbleFallback = json["mumbleFallback"] as JObject;
+                var fallbackHost = (mumbleFallback?.Value<string>("host") ?? string.Empty).Trim();
+                var fallbackPort = mumbleFallback?.Value<int?>("port") ?? 0;
+                var ordered = MigrationEndpoints.OrderMumbleEndpoints(host, port, fallbackHost, fallbackPort);
+
                 return new InviteVerifyResult
                 {
                     Ok = true,
                     Name = name,
                     Admin = admin,
-                    MumbleHost = host,
-                    MumblePort = port
+                    MumbleHost = ordered.PrimaryHost,
+                    MumblePort = ordered.PrimaryPort,
+                    MumbleFallbackHost = ordered.FallbackHost,
+                    MumbleFallbackPort = ordered.FallbackPort
                 };
             }
             catch (OperationCanceledException)

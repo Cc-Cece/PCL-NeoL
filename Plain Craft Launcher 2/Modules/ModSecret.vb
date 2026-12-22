@@ -174,6 +174,7 @@ Friend Module ModSecret
         RunInNewThread(
         Sub()
             Try
+                ModNeoL.EnsureMigrationSwitchAtLoaded()
                 RemoteConfig.LoadAsync(PathTemp).GetAwaiter().GetResult()
                 NeoLFillServerConfig()
             Catch ex As Exception
@@ -366,6 +367,7 @@ Friend Module ModSecret
             Next
         Catch
         End Try
+        ModNeoL.EnsureMigrationSwitchAtLoaded()
         RemoteConfig.LoadAsync(PathTemp).GetAwaiter().GetResult()
         NeoLFillServerConfig()
         Logger.Info($"[NeoL远端配置] 公告「{RemoteConfig.Current.Announcement.Title}」，服务器 {RemoteConfig.Current.Server.Address}:{RemoteConfig.Current.Server.Port}，启动器最新 {RemoteConfig.Current.Launcher.LatestVersion}（本地 {NeoLBuildVersion}）")

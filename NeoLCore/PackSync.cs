@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
@@ -174,8 +175,15 @@ namespace NeoLCore
                 => entry.Urls != null && entry.Urls.TryGetValue(kind, out var u) && !string.IsNullOrWhiteSpace(u)
                     ? u.Trim() : null;
 
+            var manifestBase = MigrationEndpoints.GetBaseUrl(manifestUrl);
+
             var official = FromManifest(Official) ?? (string.IsNullOrWhiteSpace(entry.Url) ? null : entry.Url.Trim());
-            if (official != null) result[Official] = official;
+            if (official != null)
+            {
+                if (manifestBase != null)
+                    official = MigrationEndpoints.RewriteUrlBase(official, manifestBase);
+                result[Official] = official;
+            }
 
             var mcim = FromManifest(Mcim);
             if (mcim == null && official != null &&
@@ -188,6 +196,10 @@ namespace NeoLCore
             if (mcim != null) result[Mcim] = mcim;
 
             var neol = FromManifest(Neol);
+            if (neol != null && manifestBase != null)
+            {
+                neol = MigrationEndpoints.RewriteUrlBase(neol, manifestBase);
+            }
             if (neol == null && !string.IsNullOrWhiteSpace(entry.Sha256) &&
                 Uri.TryCreate(manifestUrl, UriKind.Absolute, out var manifestUri))
             {
@@ -323,7 +335,7 @@ namespace NeoLCore
     /// </summary>
     public sealed class PackSync
     {
-        public const string DefaultManifestUrl = "http://47.122.127.164:8707/manifest.json";
+        public const string DefaultManifestUrl = MigrationEndpoints.OldBase + "/manifest.json";
         public const string LocalStateFileName = ".neol-pack.json";
 
         private const int MaxDownloadRetries = 2;
@@ -341,9 +353,14 @@ namespace NeoLCore
             Timeout = Timeout.InfiniteTimeSpan
         };
 
-        private const int ManifestTimeoutSeconds = 10;
+        private const int ManifestAttemptTimeoutSeconds = MigrationEndpoints.ProbeTimeoutSeconds;
+        private const int ConfigDownloadTimeoutSeconds = 10;
 
-        private readonly string _manifestUrl;
+        private readonly string _configuredManifestUrl;
+        private volatile string _activeManifestUrl;
+
+        /// <summary>本次拉取成功后生效的清单地址（整合包镜像推导跟随此地址）。</summary>
+        public string ActiveManifestUrl => _activeManifestUrl;
 
         /// <summary>下载源偏好（默认自动测速；手动选记住后由调用方注入，不被测速覆盖）。</summary>
         public PackDownloadSource SourcePreference { get; set; } = PackDownloadSource.Auto;
@@ -356,41 +373,79 @@ namespace NeoLCore
 
         public PackSync(string manifestUrl = DefaultManifestUrl)
         {
-            _manifestUrl = string.IsNullOrWhiteSpace(manifestUrl) ? DefaultManifestUrl : manifestUrl.Trim();
+            _configuredManifestUrl = string.IsNullOrWhiteSpace(manifestUrl) ? DefaultManifestUrl : manifestUrl.Trim();
+            _activeManifestUrl = _configuredManifestUrl;
         }
 
         /// <summary>
-        /// 拉取远端清单。失败返回 null 并通过 StatusChanged 上报原因。
+        /// 拉取远端清单：按 SwitchAt 顺序依次尝试各端点（每端点 2 秒超时，连接失败/超时/非 200 切下一端点），
+        /// 成功端点即为本次同步的 ActiveManifestUrl；全部失败返回 null 并通过 StatusChanged 上报原因。
         /// </summary>
         public async Task<PackManifest?> FetchManifestAsync(CancellationToken cancellationToken = default)
         {
             try
             {
                 ReportStatus("正在获取整合包清单...");
-                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeoutCts.CancelAfter(TimeSpan.FromSeconds(ManifestTimeoutSeconds));
-                using var response = await ManifestHttpClient.GetAsync(_manifestUrl, timeoutCts.Token).ConfigureAwait(false);
-                if (!response.IsSuccessStatusCode)
+                var candidates = MigrationEndpoints.BuildCandidateUrls(_configuredManifestUrl, "/manifest.json");
+                string? lastError = null;
+                bool hadTimeout = false;
+
+                foreach (var candidateUrl in candidates)
                 {
-                    ReportStatus($"获取清单失败：HTTP {(int)response.StatusCode}");
-                    return null;
+                    if (cancellationToken.IsCancellationRequested)
+                    {
+                        ReportStatus("已取消获取清单");
+                        return null;
+                    }
+
+                    try
+                    {
+                        using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                        timeoutCts.CancelAfter(TimeSpan.FromSeconds(ManifestAttemptTimeoutSeconds));
+                        using var response = await ManifestHttpClient.GetAsync(candidateUrl, timeoutCts.Token).ConfigureAwait(false);
+                        if (response.StatusCode != HttpStatusCode.OK)
+                        {
+                            lastError = $"获取清单失败：HTTP {(int)response.StatusCode}";
+                            continue;
+                        }
+
+                        var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                        var manifest = JsonConvert.DeserializeObject<PackManifest>(json);
+                        if (manifest == null || string.IsNullOrWhiteSpace(manifest.PackVersion))
+                        {
+                            lastError = "获取清单失败：清单内容无效";
+                            continue;
+                        }
+
+                        manifest.Files ??= new List<PackFileEntry>();
+                        manifest.Configs ??= new List<PackConfigEntry>();
+                        _activeManifestUrl = candidateUrl;
+                        return manifest;
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        if (cancellationToken.IsCancellationRequested)
+                        {
+                            ReportStatus("已取消获取清单");
+                            return null;
+                        }
+                        hadTimeout = true;
+                        lastError = $"获取清单超时（{ManifestAttemptTimeoutSeconds} 秒无响应），已保留本地版本";
+                    }
+                    catch (Exception ex)
+                    {
+                        lastError = $"获取清单失败：{ex.Message}";
+                    }
                 }
 
-                var json = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                var manifest = JsonConvert.DeserializeObject<PackManifest>(json);
-                if (manifest == null || string.IsNullOrWhiteSpace(manifest.PackVersion))
-                {
-                    ReportStatus("获取清单失败：清单内容无效");
-                    return null;
-                }
-
-                manifest.Files ??= new List<PackFileEntry>();
-                manifest.Configs ??= new List<PackConfigEntry>();
-                return manifest;
+                ReportStatus(lastError ?? (hadTimeout
+                    ? $"获取清单超时（{ManifestAttemptTimeoutSeconds} 秒无响应），已保留本地版本"
+                    : "获取清单失败：远端不可达"));
+                return null;
             }
             catch (OperationCanceledException)
             {
-                ReportStatus(cancellationToken.IsCancellationRequested ? "已取消获取清单" : $"获取清单超时（{ManifestTimeoutSeconds} 秒无响应），已保留本地版本");
+                ReportStatus("已取消获取清单");
                 return null;
             }
             catch (Exception ex)
@@ -589,7 +644,7 @@ namespace NeoLCore
                     foreach (var item in toDownload)
                     {
                         item.Urls = item.Entry != null
-                            ? PackDownloadSources.OrderUrls(item.Entry, _manifestUrl, SourcePreference, autoRanking)
+                            ? PackDownloadSources.OrderUrls(item.Entry, _activeManifestUrl, SourcePreference, autoRanking)
                             : new List<string> { item.Url };
                         if (item.Urls.Count == 0) item.Urls.Add(item.Url);
                     }
@@ -1030,7 +1085,7 @@ namespace NeoLCore
                                        .OrderByDescending(t => t.Size).FirstOrDefault()
                              ?? toDownload.FirstOrDefault(t => t.Entry != null);
                 if (sample?.Entry == null) return PackDownloadSources.DefaultOrder;
-                var urls = PackDownloadSources.DeriveUrls(sample.Entry, _manifestUrl);
+                var urls = PackDownloadSources.DeriveUrls(sample.Entry, _activeManifestUrl);
                 if (urls.Count <= 1) return PackDownloadSources.DefaultOrder;
 
                 ReportStatus("正在测速选择最快下载源...");
@@ -1226,9 +1281,11 @@ namespace NeoLCore
                 return null;
             try
             {
+                var configUrl = MigrationEndpoints.RewriteUrlBase(
+                    entry.Url.Trim(), MigrationEndpoints.GetBaseUrl(_activeManifestUrl));
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-                timeoutCts.CancelAfter(TimeSpan.FromSeconds(ManifestTimeoutSeconds));
-                using var response = await ManifestHttpClient.GetAsync(entry.Url.Trim(), timeoutCts.Token).ConfigureAwait(false);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(ConfigDownloadTimeoutSeconds));
+                using var response = await ManifestHttpClient.GetAsync(configUrl, timeoutCts.Token).ConfigureAwait(false);
                 if (!response.IsSuccessStatusCode)
                     return null;
                 var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);

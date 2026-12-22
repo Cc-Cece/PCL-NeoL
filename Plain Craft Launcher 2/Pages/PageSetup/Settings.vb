@@ -136,6 +136,7 @@ Public Class Settings
         New Setting("NeoLCardFoldDownload", -1, Source:=Sources.Registry),
         New Setting("NeoLCardFoldUpdate", -1, Source:=Sources.Registry),
         New Setting("NeoLOpenSourceShown", False, Source:=Sources.Registry),
+        New Setting("NeoLMigrationSwitchAt", "", Source:=Sources.Registry),
         New Setting("ToolHelpChinese", True, Source:=Sources.Registry),
         New Setting("ToolDownloadThread", 63, Source:=Sources.Registry),
         New Setting("ToolDownloadSpeed", 42, Source:=Sources.Registry, OnChanged:=AddressOf ModNet.UpdateNetTaskSpeedLimitHigh),

@@ -92,6 +92,7 @@ Public Class PageOtherNeoL
             BtnPackRefresh.IsEnabled = False
             LabPackVersion.Text = "正在获取..."
             LabPackStatus.Text = "正在获取整合包清单..."
+            ModNeoL.EnsureMigrationSwitchAtLoaded()
             Dim Manifest As PackManifest = Await PackSyncer.FetchManifestAsync()
             ApplyManifestInfo(Manifest)
         Catch ex As Exception
@@ -257,6 +258,7 @@ Public Class PageOtherNeoL
         LabVoiceStatus.Text = If(String.IsNullOrEmpty(Code), "正在连接语音...", "正在验证管理员码...")
 
         Try
+            ModNeoL.EnsureMigrationSwitchAtLoaded()
             Dim VerifyResult As InviteVerifyResult = Await InviteVerifier.VerifyAsync(Code, GameName)
             If Not VerifyResult.Ok Then
                 LabVoiceStatus.Text = VerifyResult.ErrorMessage
@@ -265,7 +267,7 @@ Public Class PageOtherNeoL
             End If
 
             LabVoiceStatus.Text = $"身份已确认（{VerifyResult.Name}{If(VerifyResult.Admin, " · Root", "")}），正在连接语音频道..."
-            Voice.Connect(VerifyResult.MumbleHost, VerifyResult.MumblePort, VerifyResult.Name, "", VerifyResult.Admin)
+            Voice.Connect(VerifyResult.MumbleHost, VerifyResult.MumblePort, VerifyResult.Name, "", VerifyResult.Admin, VerifyResult.MumbleFallbackHost, VerifyResult.MumbleFallbackPort)
         Catch ex As Exception
             Logger.Warn(ex, "连接语音异常")
             LabVoiceStatus.Text = "语音连接异常：" & ex.Message

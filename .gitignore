@@ -342,3 +342,7 @@ ASALocalRun/
 healthchecksdb
 
 MaskFiles/
+
+# NeoL pack: contains shared relay token / local-only mod jars, never commit
+server/pack/config-presets/config/chatimage-imagehost.json
+server/pack/local-mods/

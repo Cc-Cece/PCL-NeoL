@@ -462,6 +462,7 @@ Public Class PageLaunchRight
     ''' <summary>拉清单供自定义选项渲染（失败不影响下载卡主体）。</summary>
     Private Async Sub LoadPackManifestAsync()
         Try
+            ModNeoL.EnsureMigrationSwitchAtLoaded()
             Dim Manifest = Await New PackSync().FetchManifestAsync()
             If Manifest IsNot Nothing Then
                 ModNeoLPack.MigrateCustomForNewContent(Manifest)
@@ -766,6 +767,7 @@ Public Class PageLaunchRight
         BtnVoiceConnect.IsEnabled = False
         LabVoiceStatus.Text = If(String.IsNullOrEmpty(Code), "正在连接语音……", "正在验证管理员码……")
         Try
+            ModNeoL.EnsureMigrationSwitchAtLoaded()
             Dim VerifyResult As InviteVerifyResult = Await New InviteClient().VerifyAsync(Code, GameName)
             If Not VerifyResult.Ok Then
                 LabVoiceStatus.Text = VerifyResult.ErrorMessage
@@ -774,7 +776,7 @@ Public Class PageLaunchRight
                 Return
             End If
             LabVoiceStatus.Text = $"身份已确认（{VerifyResult.Name}{If(VerifyResult.Admin, " · Root", "")}），正在连接语音频道……"
-            ModNeoL.Voice.Connect(VerifyResult.MumbleHost, VerifyResult.MumblePort, VerifyResult.Name, "", VerifyResult.Admin)
+            ModNeoL.Voice.Connect(VerifyResult.MumbleHost, VerifyResult.MumblePort, VerifyResult.Name, "", VerifyResult.Admin, VerifyResult.MumbleFallbackHost, VerifyResult.MumbleFallbackPort)
         Catch ex As Exception
             Logger.Warn(ex, "连接语音异常")
             LabVoiceStatus.Text = "语音连接异常：" & ex.Message
