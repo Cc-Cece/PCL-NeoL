@@ -51,9 +51,14 @@ Public Class PageLaunchRight
         Finally
             IsInitializing = False
         End Try
-        '森域长物固定游戏目录：注册并设为当前选中（exe 从任何位置打开都指向同一目录）
+        '森域长物固定游戏目录：只注册，不覆盖用户当前选中的其他整合包；
+        '仅当左侧已完成实例加载、当前未选中任何实例且森域长物已装时，才自动切到森域长物。
         Try
             ModNeoLInstall.EnsureNeoLGameFolder()
+            If (FrmLaunchLeft Is Nothing OrElse FrmLaunchLeft.IsLoadFinished) AndAlso
+               McInstanceSelected Is Nothing AndAlso ModNeoLInstall.IsPackInstalled() Then
+                ModNeoLInstall.SwitchToNeoLInstance()
+            End If
         Catch ex As Exception
             Logger.Warn(ex, "确保森域长物固定游戏目录失败")
         End Try
@@ -400,6 +405,30 @@ Public Class PageLaunchRight
 
 #Region "下载卡"
 
+    ''' <summary>
+    ''' 按已同步快照重算选择脏标记：
+    ''' 清单未加载或尚未安装时不改现有脏标记；老用户无快照时，若已脏则保留脏标记待同步后建快照，未脏时按当前选择初始化并置干净（不误报）；
+    ''' 有快照时比对当前已选集合与快照集合，一致自动消脏，不一致标脏。
+    ''' </summary>
+    Private Sub RefreshSelectionDirty()
+        If PackManifestCache Is Nothing OrElse Not ModNeoL.IsVeteran() Then Return
+        Dim CurrentIds As HashSet(Of String) = ModNeoLPack.GetSelectedIds(PackManifestCache)
+        Dim SavedRaw As String = If(Settings.Get(Of String)("NeoLPackSyncedIds"), "").Trim()
+        If SavedRaw = "" Then
+            If IsSelectionDirty Then Return
+            ModNeoLPack.SaveSyncedIdsSnapshot(CurrentIds)
+            IsSelectionDirty = False
+            Return
+        End If
+        Dim SyncedIds As HashSet(Of String) = ModNeoLPack.ParseIdSnapshot(SavedRaw)
+        IsSelectionDirty = Not CurrentIds.SetEquals(SyncedIds)
+    End Sub
+
+    ''' <summary>供左侧启动页完成实例加载后刷新下载卡（更新切换按钮可见性）。</summary>
+    Public Sub RefreshDownloadCard()
+        UpdateDownloadCard()
+    End Sub
+
     Private Sub UpdateDownloadCard()
         Dim Veteran As Boolean = ModNeoL.IsVeteran()
         Try
@@ -407,10 +436,13 @@ Public Class PageLaunchRight
         Catch ex As Exception
             Logger.Warn(ex, "读取森域长物安装位置失败")
         End Try
+        Dim LeftReady As Boolean = FrmLaunchLeft Is Nothing OrElse FrmLaunchLeft.IsLoadFinished
+        BtnSwitchToNeoL.Visibility = (Veteran AndAlso Not IsSyncing AndAlso LeftReady AndAlso Not ModNeoLInstall.IsNeoLInstanceSelected()).ToVisibility
         If IsSyncing Then
             UpdateCardTitles()
             Return '同步中状态文字由进度回调维护
         End If
+        If PackManifestCache IsNot Nothing Then RefreshSelectionDirty()
         Dim LocalVersion As String = ""
         Try
             LocalVersion = ModNeoLInstall.GetLocalPackVersion()
@@ -442,6 +474,13 @@ Public Class PageLaunchRight
     End Sub
 
 
+    Private Sub BtnSwitchToNeoL_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnSwitchToNeoL.Click
+        e.Handled = True
+        ModNeoLInstall.SwitchToNeoLInstance()
+        UpdateDownloadCard()
+        Hint("已切换到森域长物", HintType.Green)
+    End Sub
+
     ''' <summary>更改固定安装位置：选文件夹后记住并切换注册，旧目录保留不删，需重新同步到新位置。</summary>
     Private Sub BtnChangeGameFolder_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnChangeGameFolder.Click
         e.Handled = True
@@ -450,6 +489,7 @@ Public Class PageLaunchRight
             If String.IsNullOrWhiteSpace(Selected) Then Return
             ModNeoLInstall.SetNeoLGameFolder(Selected)
             IsSelectionDirty = False
+            ModNeoLPack.ClearSyncedIdsSnapshot()
             UpdateDownloadCard()
             RenderCardOrder()
             Hint($"安装位置已更改为 {ModNeoLInstall.GetNeoLGameFolder()}，点一键下载同步到新位置（旧目录保留未删）", HintType.Blue)
@@ -467,6 +507,7 @@ Public Class PageLaunchRight
             If Manifest IsNot Nothing Then
                 ModNeoLPack.MigrateCustomForNewContent(Manifest)
                 PackManifestCache = Manifest
+                RefreshSelectionDirty()
                 UpdateDownloadCard()
                 If ModNeoLPack.IsCustom() Then ShowPackOptions()
             End If
@@ -555,14 +596,18 @@ Public Class PageLaunchRight
         End If
     End Sub
 
-    ''' <summary>选择变化后：刷新预设显示与选项勾选，已装时提示需同步应用。</summary>
+    ''' <summary>选择变化后：刷新预设显示与选项勾选，已装时比对快照更新脏标记（一致自动消脏）。</summary>
     Private Sub OnPackSelectionChanged()
         UpdatePresetUi()
         If PanPackOptions.Visibility = Visibility.Visible AndAlso PackManifestCache IsNot Nothing Then BuildPackOptions()
         If ModNeoL.IsVeteran() AndAlso Not IsSyncing Then
-            IsSelectionDirty = True
+            If PackManifestCache IsNot Nothing Then
+                RefreshSelectionDirty()
+            Else
+                IsSelectionDirty = True
+            End If
             UpdateDownloadCard()
-            Hint("选择已保存，点「应用更改并同步」增删模组", HintType.Blue)
+            If IsSelectionDirty Then Hint("选择已保存，点「应用更改并同步」增删模组", HintType.Blue)
         End If
     End Sub
 
@@ -678,6 +723,10 @@ Public Class PageLaunchRight
             If Success Then
                 HasPackUpdate = False
                 IsSelectionDirty = False
+                If ModNeoLInstall.LastSyncedManifest IsNot Nothing Then
+                    PackManifestCache = ModNeoLInstall.LastSyncedManifest
+                    If PanPackOptions.Visibility = Visibility.Visible Then BuildPackOptions()
+                End If
                 Hint("森域长物整合包已就绪，可以开始游戏了", HintType.Green)
             Else
                 Hint("整合包下载未完成，请检查网络后重试", HintType.Red)

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -848,8 +847,8 @@ namespace NeoLCore
 
         /// <summary>
         /// 在创建 MumbleSharp 协议/连接前确保当前进程位数的原生 opus.dll 已释放就位。
-        /// 优先释放到 exe 目录（Audio/Codecs/Opus/Libs/{64bit|32bit}/opus.dll 与根目录 opus.dll），
-        /// 不可写时回退到 %LOCALAPPDATA%/PCL-NeoL/native/ 同结构并调用 SetDllDirectory 指向该目录。
+        /// 始终释放到 %LOCALAPPDATA%/PCL-NeoL/native/（含 Audio/Codecs/Opus/Libs/{64bit|32bit}/opus.dll 与根目录 opus.dll），
+        /// 并始终调用 SetDllDirectory 指向 %LOCALAPPDATA%/PCL-NeoL/native，确保 MumbleSharp 按名加载 opus.dll。
         /// </summary>
         private bool TryEnsureOpusNativeLibrary(out string? errorMessage)
         {
@@ -869,28 +868,6 @@ namespace NeoLCore
                         return false;
                     }
 
-                    string? exeDir = ResolveExeDirectory();
-                    string? exeError = null;
-                    if (!string.IsNullOrWhiteSpace(exeDir))
-                    {
-                        if (TryExtractOpusToBaseDirectory(exeDir!, bitFolder, dllBytes!, out bool extractedAny, out exeError))
-                        {
-                            if (extractedAny)
-                            {
-                                Log($"已释放原生 opus.dll（{bitFolder}）到启动器目录：{exeDir!.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)}");
-                            }
-
-                            return true;
-                        }
-
-                        Log($"释放 opus.dll 到启动器目录失败（{exeDir}），将回退到本地数据目录：{exeError}");
-                    }
-                    else
-                    {
-                        exeError = "无法获取启动器所在目录";
-                        Log("无法获取启动器所在目录，将回退到本地数据目录释放 opus.dll");
-                    }
-
                     string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
                     if (string.IsNullOrWhiteSpace(localAppData))
                     {
@@ -899,26 +876,28 @@ namespace NeoLCore
 
                     if (string.IsNullOrWhiteSpace(localAppData))
                     {
-                        errorMessage = $"启动器目录不可写（{exeError}），且无法定位 %LOCALAPPDATA% 目录";
+                        errorMessage = "无法定位 %LOCALAPPDATA% 目录";
                         return false;
                     }
 
-                    string fallbackBaseDir = Path.Combine(localAppData, "PCL-NeoL", "native");
-                    if (!TryExtractOpusToBaseDirectory(fallbackBaseDir, bitFolder, dllBytes!, out _, out string? fallbackError))
+                    string nativeBaseDir = Path.Combine(localAppData, "PCL-NeoL", "native");
+                    if (!TryExtractOpusToBaseDirectory(nativeBaseDir, bitFolder, dllBytes!, out bool extractedAny, out string? extractError))
                     {
-                        errorMessage = $"释放 opus.dll 失败（启动器目录：{exeError}；回退目录：{fallbackError}）";
+                        errorMessage = $"释放 opus.dll 到本地数据目录失败（{nativeBaseDir}）：{extractError}";
                         return false;
                     }
 
-                    string trimmedFallbackDir = fallbackBaseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                    if (!SetDllDirectory(trimmedFallbackDir))
+                    string trimmedNativeDir = nativeBaseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+                    if (!SetDllDirectory(trimmedNativeDir))
                     {
                         int win32Error = Marshal.GetLastWin32Error();
-                        errorMessage = $"设置原生库搜索路径失败（SetDllDirectory 错误码 {win32Error}，路径：{trimmedFallbackDir}）";
+                        errorMessage = $"设置原生库搜索路径失败（SetDllDirectory 错误码 {win32Error}，路径：{trimmedNativeDir}）";
                         return false;
                     }
 
-                    Log($"已使用回退目录中的原生 opus.dll（{bitFolder}）并设置 SetDllDirectory：{trimmedFallbackDir}");
+                    Log(extractedAny
+                        ? $"已释放原生 opus.dll（{bitFolder}）到本地数据目录并设置 SetDllDirectory：{trimmedNativeDir}"
+                        : $"已复用本地数据目录中的原生 opus.dll（{bitFolder}）并设置 SetDllDirectory：{trimmedNativeDir}");
                     return true;
                 }
             }
@@ -975,25 +954,6 @@ namespace NeoLCore
                 error = $"读取内嵌原生库资源 {expectedResourceName} 失败：{ex.Message}";
                 return false;
             }
-        }
-
-        private static string? ResolveExeDirectory()
-        {
-            string? baseDir = AppDomain.CurrentDomain.BaseDirectory;
-            if (!string.IsNullOrWhiteSpace(baseDir))
-                return baseDir;
-
-            try
-            {
-                string? mainModulePath = Process.GetCurrentProcess().MainModule?.FileName;
-                if (!string.IsNullOrWhiteSpace(mainModulePath))
-                    return Path.GetDirectoryName(mainModulePath);
-            }
-            catch
-            {
-            }
-
-            return null;
         }
 
         private static bool TryExtractOpusToBaseDirectory(string baseDir, string bitFolder, byte[] dllBytes, out bool extractedAny, out string? error)

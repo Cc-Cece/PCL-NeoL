@@ -6,12 +6,26 @@ Public Class Application
     '开始
     Private Sub Application_Startup(sender As Object, e As StartupEventArgs) Handles Me.Startup
         Try
+            '最早阶段：在 MeloongCore.Main.Init / Logger 初始化 / 任何读配置之前，迁移旧 exe 旁 PCL\ 目录到 %LOCALAPPDATA%\PCL-NeoL\PCL\
+            Dim IsUtilityArgs As Boolean = e.Args.Contains("--update") OrElse e.Args.Contains("--gpu") OrElse e.Args.Contains("--memory")
+            Dim MigrateLogMessage As String = Nothing
+            Dim MigrateLogIsWarn As Boolean = False
+            If Not IsUtilityArgs Then
+                MigratePclFolderIfNeeded(MigrateLogMessage, MigrateLogIsWarn)
+            End If
             '核心初始化
             MeloongCore.Main.Init("PCL")
             MeloongCore.Wpf.Main.Init()
-            If Not (e.Args.Contains("--update") OrElse e.Args.Contains("--gpu") OrElse e.Args.Contains("--memory")) Then '若是通过命令行调用，则不检查单例、不轮换日志（#9137）
+            If Not IsUtilityArgs Then '若是通过命令行调用，则不检查单例、不轮换日志（#9137）
                 WaitingMutex(e)
-                Logger.Instance = New PclLogger With {.logFolder = Paths.BaseThenName, .MinLevel = If(ModeDebug, LogLevel.Trace, LogLevel.Info)}
+                Logger.Instance = New PclLogger With {.logFolder = NeoLCore.PclPaths.PclFolder, .MinLevel = If(ModeDebug, LogLevel.Trace, LogLevel.Info)}
+                If Not String.IsNullOrEmpty(MigrateLogMessage) Then
+                    If MigrateLogIsWarn Then
+                        Logger.Warn(MigrateLogMessage)
+                    Else
+                        Logger.Info(MigrateLogMessage)
+                    End If
+                End If
             End If
             '提升主线程优先级
             Thread.CurrentThread.Priority = ThreadPriority.Highest
@@ -68,13 +82,13 @@ Public Class Application
             End If
             '初始化文件结构
             Try
-                DirectoryUtils.Create(Paths.Base & "PCL\Pictures\")
-                DirectoryUtils.Create(Paths.Base & "PCL\Musics\")
-                CheckPermissionWithException(Paths.Base & "PCL\")
+                DirectoryUtils.Create(NeoLCore.PclPaths.PclFolder & "Pictures\")
+                DirectoryUtils.Create(NeoLCore.PclPaths.PclFolder & "Musics\")
+                CheckPermissionWithException(NeoLCore.PclPaths.PclFolder)
             Catch ex As Exception
-                MsgBox($"PCL 没有对当前文件夹的权限（{Paths.Base}PCL\），请尝试：" & vbCrLf &
-                  "1. 将 PCL 移动到其他文件夹" & If(PathUtils.GetDiskName(Paths.Base) = "C"c, "，例如 C 盘和桌面以外的其他位置。", "。") & vbCrLf &
-                  "2. 删除当前目录中的 PCL 文件夹，然后再试。" & vbCrLf &
+                MsgBox($"PCL 没有对配置文件夹的权限（{NeoLCore.PclPaths.PclFolder}），请尝试：" & vbCrLf &
+                  "1. 检查杀毒软件或系统安全设置是否拦截了该目录的写入权限。" & vbCrLf &
+                  $"2. 尝试删除或重命名 {NeoLCore.PclPaths.PclFolder} 文件夹后再启动 PCL。" & vbCrLf &
                   "3. 右键 PCL 选择属性，打开 兼容性 中的 以管理员身份运行此程序。",
                 MsgBoxStyle.Critical, "运行环境错误")
                 Environment.[Exit](ProcessReturnValues.Cancel)
@@ -143,6 +157,224 @@ RetryCacheCheck:
             MsgBox(ex.GetDisplay(True) & vbCrLf & "PCL 所在路径：" & If(String.IsNullOrEmpty(FilePath), "获取失败", FilePath), MsgBoxStyle.Critical, "PCL 初始化错误")
             FormMain.EndProgramForce(ProcessReturnValues.Exception)
         End Try
+    End Sub
+
+    ''' <summary>
+    ''' 启动最早期将旧版 exe 旁 PCL\ 目录迁移至 %LOCALAPPDATA%\PCL-NeoL\PCL\。
+    ''' 任一步失败不删旧目录，并将 NeoLCore.PclPaths.PclFolder 指回旧路径，保证绝不搬一半删一半。
+    ''' </summary>
+    Private Shared Sub MigratePclFolderIfNeeded(ByRef LogMessage As String, ByRef LogIsWarn As Boolean)
+        Dim NewDir As String = NeoLCore.PclPaths.GetDefaultPclFolder()
+        Dim OldDir As String = PathUtils.AddSlashSuffix(Path.Combine(PathUtils.RemoveSlashSuffix(Paths.Base), "PCL"))
+        Dim NewTrim As String = PathUtils.RemoveSlashSuffix(NewDir)
+        Dim OldTrim As String = PathUtils.RemoveSlashSuffix(OldDir)
+
+        'exe 本身就在目标父目录下（或 LocalApplicationData 不可用已回退）：同路径直接用，不搬不删
+        If PathUtils.IsSame(OldTrim, NewTrim) Then
+            NeoLCore.PclPaths.PclFolder = NewDir
+            Try
+                Directory.CreateDirectory(NewTrim)
+            Catch ex As Exception
+                LogIsWarn = True
+                LogMessage = $"创建 PCL 配置目录失败（{NewDir}）：{ex.Message}"
+            End Try
+            Return
+        End If
+
+        '旧目录不存在：直接建新目录并使用，exe 旁不再生成任何文件
+        If Not Directory.Exists(OldTrim) Then
+            Try
+                Directory.CreateDirectory(NewTrim)
+                NeoLCore.PclPaths.PclFolder = NewDir
+            Catch ex As Exception
+                NeoLCore.PclPaths.PclFolder = OldDir
+                LogIsWarn = True
+                LogMessage = $"创建新 PCL 配置目录失败（{NewDir}），本次回退旧路径（{OldDir}）：{ex.Message}"
+            End Try
+            Return
+        End If
+
+        '旧目录存在：分「新目录不存在（整体搬迁）」与「新旧并存（只补搬缺失关键项后删旧目录）」
+        Dim NewExistedBefore As Boolean = Directory.Exists(NewTrim)
+        Try
+            If Not NewExistedBefore Then
+                Dim NewParent As String = Path.GetDirectoryName(NewTrim)
+                If Not String.IsNullOrEmpty(NewParent) Then Directory.CreateDirectory(NewParent)
+                Dim MovedDirectly As Boolean = False
+                Try
+                    Directory.Move(OldTrim, NewTrim)
+                    MovedDirectly = True
+                Catch ex As IOException
+                    '跨卷或占用时回退为递归复制 → 校验 → 原子移走并删除旧目录
+                End Try
+                Dim CleanupWarn As String = Nothing
+                If Not MovedDirectly Then
+                    CopyDirectoryRecursive(OldTrim, NewTrim, Overwrite:=True)
+                    VerifyMigratedItems(OldTrim, NewTrim, RequireExactSizeForAll:=True)
+                    CleanupWarn = RemoveDirectoryAtomically(OldTrim)
+                End If
+                NeoLCore.PclPaths.PclFolder = NewDir
+                LogIsWarn = Not String.IsNullOrEmpty(CleanupWarn)
+                LogMessage = $"已将 PCL 配置目录从 {OldDir} 迁移至 {NewDir}" &
+                    If(MovedDirectly, "（直接移动）", "（复制校验后迁移）") &
+                    If(String.IsNullOrEmpty(CleanupWarn), "", $"；{CleanupWarn}")
+            Else
+                Dim CopiedFiles As New List(Of String)
+                SupplementMissingKeyItems(OldTrim, NewTrim, CopiedFiles)
+                VerifyMigratedItems(OldTrim, NewTrim, RequireExactSizeForAll:=False, CopiedRelativePaths:=CopiedFiles)
+                Dim CleanupWarn As String = RemoveDirectoryAtomically(OldTrim)
+                NeoLCore.PclPaths.PclFolder = NewDir
+                LogIsWarn = Not String.IsNullOrEmpty(CleanupWarn)
+                LogMessage = $"新旧 PCL 配置目录并存，已补搬 {CopiedFiles.Count} 个缺失关键文件至 {NewDir} 并清理旧目录 {OldDir}" &
+                    If(String.IsNullOrEmpty(CleanupWarn), "", $"；{CleanupWarn}")
+            End If
+        Catch ex As Exception
+            '若新目录原本不存在且本次搬迁失败（旧目录仍完整保留），清理未完成的新目录以便下次干净重试
+            If Not NewExistedBefore AndAlso Directory.Exists(OldTrim) AndAlso Directory.Exists(NewTrim) Then
+                Try
+                    DeleteDirectoryForce(NewTrim)
+                Catch
+                End Try
+            End If
+            NeoLCore.PclPaths.PclFolder = OldDir
+            LogIsWarn = True
+            LogMessage = $"迁移 PCL 配置目录失败（{OldDir} → {NewDir}），已保留旧目录并用旧路径启动，下次启动再试：{ex.Message}"
+        End Try
+    End Sub
+
+    Private Shared Sub CopyDirectoryRecursive(SourceDir As String, DestDir As String, Overwrite As Boolean)
+        Directory.CreateDirectory(DestDir)
+        For Each SubDir In Directory.GetDirectories(SourceDir)
+            Dim Name As String = Path.GetFileName(SubDir)
+            CopyDirectoryRecursive(SubDir, Path.Combine(DestDir, Name), Overwrite)
+        Next
+        For Each SrcFile In Directory.GetFiles(SourceDir)
+            Dim Name As String = Path.GetFileName(SrcFile)
+            Dim DstFile As String = Path.Combine(DestDir, Name)
+            If Overwrite OrElse Not File.Exists(DstFile) Then
+                File.Copy(SrcFile, DstFile, Overwrite)
+            End If
+        Next
+    End Sub
+
+    Private Shared Sub SupplementMissingKeyItems(OldDir As String, NewDir As String, CopiedRelativePaths As List(Of String))
+        Dim OldSetup As String = Path.Combine(OldDir, "Setup.ini")
+        Dim NewSetup As String = Path.Combine(NewDir, "Setup.ini")
+        If File.Exists(OldSetup) AndAlso Not File.Exists(NewSetup) Then
+            File.Copy(OldSetup, NewSetup, False)
+            CopiedRelativePaths.Add("Setup.ini")
+        End If
+        For Each KeySub As String In {"Pictures", "Musics"}
+            Dim OldSub As String = Path.Combine(OldDir, KeySub)
+            If Not Directory.Exists(OldSub) Then Continue For
+            Dim NewSub As String = Path.Combine(NewDir, KeySub)
+            Directory.CreateDirectory(NewSub)
+            SupplementDirectoryMissingFiles(OldSub, NewSub, KeySub, CopiedRelativePaths)
+        Next
+    End Sub
+
+    Private Shared Sub SupplementDirectoryMissingFiles(OldDir As String, NewDir As String, RelPrefix As String, CopiedRelativePaths As List(Of String))
+        For Each SubDir In Directory.GetDirectories(OldDir)
+            Dim Name As String = Path.GetFileName(SubDir)
+            Dim DstSub As String = Path.Combine(NewDir, Name)
+            Directory.CreateDirectory(DstSub)
+            SupplementDirectoryMissingFiles(SubDir, DstSub, Path.Combine(RelPrefix, Name), CopiedRelativePaths)
+        Next
+        For Each SrcFile In Directory.GetFiles(OldDir)
+            Dim Name As String = Path.GetFileName(SrcFile)
+            Dim DstFile As String = Path.Combine(NewDir, Name)
+            If Not File.Exists(DstFile) Then
+                File.Copy(SrcFile, DstFile, False)
+                CopiedRelativePaths.Add(Path.Combine(RelPrefix, Name))
+            End If
+        Next
+    End Sub
+
+    Private Shared Sub VerifyMigratedItems(OldDir As String, NewDir As String, RequireExactSizeForAll As Boolean,
+                                           Optional CopiedRelativePaths As List(Of String) = Nothing)
+        Dim CopiedSet As New HashSet(Of String)(If(CopiedRelativePaths, Enumerable.Empty(Of String)()), StringComparer.OrdinalIgnoreCase)
+        Dim OldSetup As String = Path.Combine(OldDir, "Setup.ini")
+        If File.Exists(OldSetup) Then
+            Dim NewSetup As String = Path.Combine(NewDir, "Setup.ini")
+            If Not File.Exists(NewSetup) Then Throw New IOException("迁移校验失败：新目录缺少 Setup.ini")
+            If (RequireExactSizeForAll OrElse CopiedSet.Contains("Setup.ini")) AndAlso
+               New FileInfo(OldSetup).Length <> New FileInfo(NewSetup).Length Then
+                Throw New IOException("迁移校验失败：Setup.ini 文件大小不一致")
+            End If
+        End If
+        For Each KeySub As String In {"Pictures", "Musics"}
+            Dim OldSub As String = Path.Combine(OldDir, KeySub)
+            If Not Directory.Exists(OldSub) Then Continue For
+            Dim NewSub As String = Path.Combine(NewDir, KeySub)
+            If Not Directory.Exists(NewSub) Then Throw New IOException($"迁移校验失败：新目录缺少 {KeySub}")
+            Dim OldPrefix As String = PathUtils.AddSlashSuffix(OldSub)
+            For Each OldFile In Directory.GetFiles(OldSub, "*", SearchOption.AllDirectories)
+                Dim RelInSub As String = OldFile.Substring(OldPrefix.Length)
+                Dim NewFile As String = Path.Combine(NewSub, RelInSub)
+                If Not File.Exists(NewFile) Then Throw New IOException($"迁移校验失败：新目录缺少 {KeySub}\{RelInSub}")
+                Dim FullRel As String = Path.Combine(KeySub, RelInSub)
+                If (RequireExactSizeForAll OrElse CopiedSet.Contains(FullRel)) AndAlso
+                   New FileInfo(OldFile).Length <> New FileInfo(NewFile).Length Then
+                    Throw New IOException($"迁移校验失败：{KeySub}\{RelInSub} 文件大小不一致")
+                End If
+            Next
+        Next
+    End Sub
+
+    ''' <summary>
+    ''' 先在同一父目录下原子改名（若旧目录内任一文件被占用或无权限则立即抛异常且旧目录完整不动），
+    ''' 改名成功后再彻底删除临时目录；若后续删除临时目录遇瞬时异常，返回告警文本而不回退已完成的迁移。
+    ''' </summary>
+    Private Shared Function RemoveDirectoryAtomically(TargetDir As String) As String
+        Dim ParentDir As String = Path.GetDirectoryName(TargetDir)
+        Dim TempDir As String = Path.Combine(ParentDir, Path.GetFileName(TargetDir) & ".neol_migrating_" & Guid.NewGuid().ToString("N"))
+        Directory.Move(TargetDir, TempDir)
+        Try
+            DeleteDirectoryForce(TempDir)
+            Return Nothing
+        Catch ex As Exception
+            Return $"旧目录已移出但清理临时目录失败（{TempDir}）：{ex.Message}"
+        End Try
+    End Function
+
+    Private Shared Sub DeleteDirectoryForce(TargetDir As String)
+        If Not Directory.Exists(TargetDir) Then Return
+        For Each FilePath In Directory.GetFiles(TargetDir, "*", SearchOption.AllDirectories)
+            Try
+                Dim Attr = File.GetAttributes(FilePath)
+                If (Attr And FileAttributes.ReadOnly) = FileAttributes.ReadOnly Then
+                    File.SetAttributes(FilePath, Attr And Not FileAttributes.ReadOnly)
+                End If
+            Catch
+            End Try
+        Next
+        For Each DirPath In Directory.GetDirectories(TargetDir, "*", SearchOption.AllDirectories)
+            Try
+                Dim Attr = File.GetAttributes(DirPath)
+                If (Attr And FileAttributes.ReadOnly) = FileAttributes.ReadOnly Then
+                    File.SetAttributes(DirPath, Attr And Not FileAttributes.ReadOnly)
+                End If
+            Catch
+            End Try
+        Next
+        Try
+            Dim RootAttr = File.GetAttributes(TargetDir)
+            If (RootAttr And FileAttributes.ReadOnly) = FileAttributes.ReadOnly Then
+                File.SetAttributes(TargetDir, RootAttr And Not FileAttributes.ReadOnly)
+            End If
+        Catch
+        End Try
+        Dim LastEx As Exception = Nothing
+        For Attempt As Integer = 1 To 3
+            Try
+                Directory.Delete(TargetDir, True)
+                Return
+            Catch ex As IOException
+                LastEx = ex
+                Thread.Sleep(100)
+            End Try
+        Next
+        If LastEx IsNot Nothing Then Throw LastEx
     End Sub
     ''' <summary>
     ''' 要求程序以单例运行。

@@ -149,6 +149,38 @@ Public Module ModNeoLPack
         Return Ids
     End Function
 
+    ''' <summary>将模组 id 集合序列化为快照字符串（排序后逗号拼接；清单 id 不含逗号）。</summary>
+    Public Function SerializeIdSnapshot(Ids As IEnumerable(Of String)) As String
+        If Ids Is Nothing Then Return ""
+        Dim Clean = Ids.Where(Function(I) Not String.IsNullOrWhiteSpace(I)).
+            Select(Function(I) I.Trim()).
+            Distinct(StringComparer.OrdinalIgnoreCase).
+            OrderBy(Function(I) I, StringComparer.OrdinalIgnoreCase).
+            ToList()
+        Return String.Join(",", Clean)
+    End Function
+
+    ''' <summary>将快照字符串解析为模组 id 集合（空串返回空集）。</summary>
+    Public Function ParseIdSnapshot(Raw As String) As HashSet(Of String)
+        Dim Ids As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+        If String.IsNullOrWhiteSpace(Raw) Then Return Ids
+        For Each Part In Raw.Split(","c)
+            Dim Trimmed As String = Part.Trim()
+            If Trimmed <> "" Then Ids.Add(Trimmed)
+        Next
+        Return Ids
+    End Function
+
+    ''' <summary>保存同步成功时实际使用的模组 id 集合快照。</summary>
+    Public Sub SaveSyncedIdsSnapshot(Ids As IEnumerable(Of String))
+        Settings.Set("NeoLPackSyncedIds", SerializeIdSnapshot(Ids))
+    End Sub
+
+    ''' <summary>清空已同步快照（更改游戏目录后旧快照不再适用）。</summary>
+    Public Sub ClearSyncedIdsSnapshot()
+        Settings.Set("NeoLPackSyncedIds", "")
+    End Sub
+
     ''' <summary>勾选/取消一个可选模组，进入自定义并记住。</summary>
     Public Sub SetModSelected(Manifest As PackManifest, ModId As String, Selected As Boolean)
         Dim Ids As HashSet(Of String) = GetSelectedIds(Manifest)

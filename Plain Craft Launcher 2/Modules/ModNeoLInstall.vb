@@ -13,6 +13,8 @@ Public Module ModNeoLInstall
     Private Const DefaultServerPort As Integer = 25565
 
     Private ReadOnly SyncSemaphore As New SemaphoreSlim(1, 1)
+    ''' <summary>最近一次同步成功使用的清单，供主页同步完成后刷新本地缓存，避免新旧清单比对误报脏。</summary>
+    Public LastSyncedManifest As PackManifest = Nothing
 
     Public Class PackUpdateInfo
         Public HasUpdate As Boolean = False
@@ -81,15 +83,14 @@ Public Module ModNeoLInstall
         End If
         Settings.Set("NeoLGameFolder", Normalized)
         Logger.Info($"森域长物固定游戏目录更改为：{Normalized}")
-        EnsureNeoLGameFolder()
+        EnsureNeoLGameFolder(SelectFolder:=True)
     End Sub
 
     ''' <summary>
-    ''' 确保固定目录就绪：建目录、注册为 PCL 游戏目录（LaunchFolders 名称「森域长物」）、
-    ''' 设为当前选中文件夹；实例已装则设为当前选中版本。只动森域长物目录，
-    ''' 不动朋友原 PCL 其他版本/目录（仅切换当前选中文件夹，可随时在 PCL 里切回）。
+    ''' 确保固定目录就绪：建目录、注册为 PCL 游戏目录（LaunchFolders 名称「森域长物」）、加入 McFolderList。
+    ''' 默认只注册，不切换当前选中的文件夹/版本；传入 SelectFolder:=True 时才切换到森域长物。
     ''' </summary>
-    Public Function EnsureNeoLGameFolder() As String
+    Public Function EnsureNeoLGameFolder(Optional SelectFolder As Boolean = False) As String
         Dim Folder As String = GetNeoLGameFolder()
         Try
             DirectoryUtils.Create(Folder & "versions\")
@@ -107,20 +108,60 @@ Public Module ModNeoLInstall
             If Not McFolderList.Any(Function(F) PathUtils.IsSame(F.Location, Folder)) Then
                 McFolderList.Add(New McFolder With {.Name = "森域长物", .Location = Folder, .Type = McFolder.Types.Custom})
             End If
-            McFolderSelected = Folder
-            '实例已装则设为当前选中版本
-            Dim InstanceFolder As String = GetNeoLInstanceFolder()
-            If FileUtils.Exists(InstanceFolder & NeoLInstanceName & ".json") Then
-                Dim Instance As McInstance = New McInstance(InstanceFolder).Load()
-                If Instance IsNot Nothing AndAlso Instance.State <> McInstance.McInstanceState.Error Then
-                    McInstanceSelected = Instance
+            If SelectFolder Then
+                Dim InstanceFolder As String = GetNeoLInstanceFolder()
+                Dim SelectedInstance As McInstance = Nothing
+                If FileUtils.Exists(InstanceFolder & NeoLInstanceName & ".json") Then
+                    Dim Instance As McInstance = New McInstance(InstanceFolder).Load()
+                    If Instance IsNot Nothing AndAlso Instance.State <> McInstance.McInstanceState.Error Then
+                        SelectedInstance = Instance
+                    End If
                 End If
+                RunInUiWait(Sub()
+                                McFolderSelected = Folder
+                                If SelectedInstance IsNot Nothing Then
+                                    McInstanceSelected = SelectedInstance
+                                    If FrmLaunchLeft IsNot Nothing Then
+                                        FrmLaunchLeft.RefreshButtonsUI()
+                                        FrmLaunchLeft.RefreshPage(False, False)
+                                    End If
+                                End If
+                            End Sub)
             End If
         Catch ex As Exception
             Logger.Warn(ex, "确保森域长物固定游戏目录失败")
         End Try
         Return Folder
     End Function
+
+    ''' <summary>
+    ''' 注册森域长物游戏目录并切换到森域长物实例，同时刷新左侧启动页 UI。
+    ''' </summary>
+    Public Sub SwitchToNeoLInstance()
+        Try
+            Dim Folder As String = EnsureNeoLGameFolder()
+            Dim InstanceFolder As String = GetNeoLInstanceFolder()
+            Dim SelectedInstance As McInstance = Nothing
+            If FileUtils.Exists(InstanceFolder & NeoLInstanceName & ".json") Then
+                Dim Instance As McInstance = New McInstance(InstanceFolder).Load()
+                If Instance IsNot Nothing AndAlso Instance.State <> McInstance.McInstanceState.Error Then
+                    SelectedInstance = Instance
+                End If
+            End If
+            RunInUiWait(Sub()
+                            McFolderSelected = Folder
+                            If SelectedInstance IsNot Nothing Then
+                                McInstanceSelected = SelectedInstance
+                            End If
+                            If FrmLaunchLeft IsNot Nothing Then
+                                FrmLaunchLeft.RefreshButtonsUI()
+                                FrmLaunchLeft.RefreshPage(False, False)
+                            End If
+                        End Sub)
+        Catch ex As Exception
+            Logger.Warn(ex, "切换到森域长物实例失败")
+        End Try
+    End Sub
 
     ''' <summary>森域长物实例文件夹（以 \ 结尾），位于固定游戏目录下。</summary>
     Public Function GetNeoLInstanceFolder() As String
@@ -313,6 +354,10 @@ Public Module ModNeoLInstall
 
     Private Async Function SyncAllInnerAsync(Progress As Action(Of String, Double)) As Task(Of Boolean)
         Try
+            '同步前先记录状态：仅首次安装或当前未选任何实例时，同步末尾才自动切到森域长物
+            Dim WasInstalled As Boolean = IsPackInstalled()
+            Dim HadSelection As Boolean = McInstanceSelected IsNot Nothing
+
             ReportProgress(Progress, "正在获取整合包清单...", -1)
             Try
                 Await ModNeoL.EnsureRemoteConfigAsync()
@@ -327,7 +372,7 @@ Public Module ModNeoLInstall
                 Return False
             End If
 
-            EnsureNeoLGameFolder()
+            Dim NeoLFolder As String = EnsureNeoLGameFolder()
             Dim McVersion As String = If(String.IsNullOrWhiteSpace(Manifest.Minecraft), DefaultMinecraftVersion, Manifest.Minecraft.Trim())
             Dim FabricVersion As String = If(Manifest.Loader Is Nothing OrElse String.IsNullOrWhiteSpace(Manifest.Loader.Version),
                                              DefaultFabricVersion, Manifest.Loader.Version.Trim())
@@ -381,12 +426,27 @@ Public Module ModNeoLInstall
                 }
 
                 ReportProgress(Progress, $"正在安装 Minecraft {McVersion} + Fabric {FabricVersion}...", 0.05)
-                Dim InstallOk As Boolean
-                If NeedModify Then
-                    InstallOk = Await RunModificationInstallAsync(Request, Instance, Progress)
-                Else
-                    InstallOk = Await RunFreshInstallAsync(Request, InstanceFolder, Progress)
+                'McInstallLoadersGet / McLibListGet / DlClientAssetIndexGet / McAssetsFixList 内部读取 McFolderSelected
+                '以决定 libraries 与 assets 目录；仅在需要安装/修改游戏时临时指向森域长物目录，结束后立即恢复原目录（不动 McInstanceSelected）。
+                Dim PreviousFolder As String = McFolderSelected
+                Dim NeedTempFolderSwitch As Boolean = Not PathUtils.IsSame(PreviousFolder, NeoLFolder)
+                If NeedTempFolderSwitch Then
+                    Logger.Info($"安装森域长物游戏文件期间临时切换 McFolderSelected：{PreviousFolder} → {NeoLFolder}")
+                    McFolderSelected = NeoLFolder
                 End If
+                Dim InstallOk As Boolean
+                Try
+                    If NeedModify Then
+                        InstallOk = Await RunModificationInstallAsync(Request, Instance, Progress)
+                    Else
+                        InstallOk = Await RunFreshInstallAsync(Request, InstanceFolder, Progress)
+                    End If
+                Finally
+                    If NeedTempFolderSwitch AndAlso Not String.IsNullOrWhiteSpace(PreviousFolder) Then
+                        McFolderSelected = PreviousFolder
+                        Logger.Info($"森域长物游戏文件安装结束，已恢复 McFolderSelected：{PreviousFolder}")
+                    End If
+                End Try
                 If Not InstallOk Then Return False
 
                 Instance = New McInstance(InstanceFolder).Load()
@@ -413,12 +473,15 @@ Public Module ModNeoLInstall
             ModNeoLPack.MigrateCustomForNewContent(Manifest)
             Syncer.SourcePreference = ModNeoLPack.DownloadSource()
             Syncer.BatchDownloadHandler = CreatePackBatchDownloadHandler()
-            Dim Result As PackSyncResult = Await Syncer.SyncAsync(GameDir, ModNeoLPack.GetSelectedIds(Manifest),
+            Dim SelectedIds As HashSet(Of String) = ModNeoLPack.GetSelectedIds(Manifest)
+            Dim Result As PackSyncResult = Await Syncer.SyncAsync(GameDir, SelectedIds,
                 GetGpuNames(), ModNeoLPack.EffectivePreset() = ModNeoLPack.PresetFull)
             If Not Result.Success Then
                 ReportProgress(Progress, Result.Message, -1)
                 Return False
             End If
+            ModNeoLPack.SaveSyncedIdsSnapshot(SelectedIds)
+            LastSyncedManifest = Manifest
 
             '---------- 预置服务器 ----------
             ReportProgress(Progress, "正在预置服务器列表...", 0.92)
@@ -444,15 +507,13 @@ Public Module ModNeoLInstall
             End If
 
             '---------- 设为选中版本 ----------
-            ReportProgress(Progress, "正在设为当前选中版本...", 0.98)
-            Dim SelectedInstance As McInstance = Instance
-            RunInUiWait(Sub()
-                            McInstanceSelected = SelectedInstance
-                            If FrmLaunchLeft IsNot Nothing Then
-                                FrmLaunchLeft.RefreshButtonsUI()
-                                FrmLaunchLeft.RefreshPage(False, False)
-                            End If
-                        End Sub)
+            '仅首次安装（同步前森域长物未装好）或当前未选中任何实例时切换；老用户更新且当前选了别的包时保持不动
+            If Not WasInstalled OrElse Not HadSelection OrElse McInstanceSelected Is Nothing Then
+                ReportProgress(Progress, "正在设为当前选中版本...", 0.98)
+                SwitchToNeoLInstance()
+            Else
+                Logger.Info("森域长物更新同步完成，保持当前已选实例不变")
+            End If
 
             ReportProgress(Progress, $"同步完成（v{Manifest.PackVersion}）：{Result.Message}", 1)
             Logger.Info("森域长物同步完成")

@@ -127,6 +127,7 @@ Public Class Settings
         New Setting("NeoLPackMode", "", Source:=Sources.Registry),
         New Setting("NeoLDownloadExpanded", False, Source:=Sources.Registry),
         New Setting("NeoLPackDirty", False, Source:=Sources.Registry),
+        New Setting("NeoLPackSyncedIds", "", Source:=Sources.Registry),
         New Setting("NeoLPackContentV2", False, Source:=Sources.Registry),
         New Setting("NeoLDownloadSource", "auto", Source:=Sources.Registry),
         New Setting("NeoLGameFolder", "", Source:=Sources.Registry),

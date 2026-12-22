@@ -8,7 +8,7 @@ Public Module ModBase
     '下列版本信息由更新器自动修改
     Public Const VersionBaseName As String = "2.14.0.0 森域长物修改版" '显示用版本名
     Public Const VersionBaseNameAscii As String = "2.14.0.0-NeoL" 'HTTP 头等协议标识用，必须为 ASCII
-    Public Const NeoLBuildVersion As String = "1.4.0" '森域长物修改版自身版本，自更新与远端 config.json 的 launcher.latestVersion 比较
+    Public Const NeoLBuildVersion As String = "1.4.1" '森域长物修改版自身版本，自更新与远端 config.json 的 launcher.latestVersion 比较
     Public Const CommitHash As String = "" 'Commit Hash，由 GitHub Workflow 自动替换
 #If RELEASE Then
     Public Const VersionCode As Integer = 411 '正式版
@@ -473,20 +473,20 @@ Public Module ModBase
     ''' <summary>
     ''' 清除某 ini 文件的运行时缓存。
     ''' </summary>
-    ''' <param name="FileName">文件完整路径或简写文件名。简写将会使用“ApplicationName\文件名.ini”作为路径。</param>
+    ''' <param name="FileName">文件完整路径或简写文件名。简写将会使用 PCL 配置文件夹下的“文件名.ini”作为路径。</param>
     Public Sub IniClearCache(FileName As String)
-        If Not FileName.Contains(":\") Then FileName = $"{Paths.Base}PCL\{FileName}.ini"
+        If Not FileName.Contains(":\") Then FileName = $"{NeoLCore.PclPaths.PclFolder}{FileName}.ini"
         IniCache.Remove(FileName)
     End Sub
     ''' <summary>
     ''' 获取 ini 文件缓存。如果没有，则新读取 ini 文件内容。
     ''' 在文件不存在或读取失败时返回 Nothing。
     ''' </summary>
-    ''' <param name="FileName">文件完整路径或简写文件名。简写将会使用“ApplicationName\文件名.ini”作为路径。</param>
+    ''' <param name="FileName">文件完整路径或简写文件名。简写将会使用 PCL 配置文件夹下的“文件名.ini”作为路径。</param>
     Private Function IniGetContent(FileName As String) As ConcurrentDictionary(Of String, String)
         Try
             '还原文件路径
-            If Not FileName.Contains(":\") Then FileName = $"{Paths.Base}PCL\{FileName}.ini"
+            If Not FileName.Contains(":\") Then FileName = $"{NeoLCore.PclPaths.PclFolder}{FileName}.ini"
             '检索缓存
             Dim Cache As ConcurrentDictionary(Of String, String) = Nothing
             If IniCache.TryGetValue(FileName, Cache) Then Return Cache
@@ -560,7 +560,7 @@ Public Module ModBase
                 FileContent.Append(Pair.Value)
                 FileContent.Append(vbCrLf)
             Next
-            If Not FileName.Contains(":\") Then FileName = $"{Paths.Base}PCL\{FileName}.ini"
+            If Not FileName.Contains(":\") Then FileName = $"{NeoLCore.PclPaths.PclFolder}{FileName}.ini"
             '处理相对路径
             FileName = If(FileName.Contains(":\"), FileName, Paths.Base & FileName)
             FileUtils.Write(FileName, FileContent.ToString)
@@ -792,8 +792,8 @@ Public Module ModBase
     ''' </summary>
     Public PathPure As New Lazy(Of String)(
     Function()
-        If Paths.Base.IsAsciiOnly() Then
-            Return Paths.Base & "PCL\"
+        If NeoLCore.PclPaths.PclFolder.IsAsciiOnly() Then
+            Return NeoLCore.PclPaths.PclFolder
         ElseIf Paths.AppDataThenName.IsAsciiOnly() Then
             Return Paths.AppDataThenName
         ElseIf PathTemp.IsAsciiOnly() Then

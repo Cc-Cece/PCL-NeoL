@@ -4,7 +4,7 @@ Public Class PageLaunchLeft
 
     '加载当前版本
     Private IsLoad As Boolean = False
-    Private IsLoadFinished As Boolean = False
+    Public IsLoadFinished As Boolean = False
     Public Sub PageLaunchLeft_Loaded() Handles Me.Loaded
         If IsLoad Then RefreshPage(True, False)
 
@@ -81,8 +81,13 @@ Public Class PageLaunchLeft
             Sub()
                 McInstanceSelected = Instance '绕这一圈是为了避免 McVersionCheck 触发第二次版本改变
                 IsLoadFinished = True
-                RefreshButtonsUI()
-                RefreshPage(False, False) '有可能选择的版本变化了，需要重新刷新
+                If McInstanceSelected Is Nothing AndAlso ModNeoLInstall.IsPackInstalled() Then
+                    ModNeoLInstall.SwitchToNeoLInstance()
+                Else
+                    RefreshButtonsUI()
+                    RefreshPage(False, False) '有可能选择的版本变化了，需要重新刷新
+                End If
+                FrmLaunchRight?.RefreshDownloadCard()
                 If McLoginAble() = "" Then McLoginLoader.Start() '自动登录
                 '用于自动化测试生成的程序是否可以正常运行
                 If Environment.CommandLine.Contains("--test") Then

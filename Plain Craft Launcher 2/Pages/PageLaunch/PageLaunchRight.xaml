@@ -72,6 +72,7 @@
                             <StackPanel x:Name="PanPackOptions" Margin="0,6,0,0" Visibility="Collapsed" />
                             <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
                                 <local:MyButton x:Name="BtnDownload" Height="35" MinWidth="130" Padding="15,0" Text="一键下载" ColorType="Highlight" />
+                                <local:MyButton x:Name="BtnSwitchToNeoL" Height="35" MinWidth="130" Padding="15,0" Margin="10,0,0,0" Text="切换到森域长物" ColorType="Highlight" Visibility="Collapsed" />
                                 <local:MyButton x:Name="BtnRestorePreset" Height="35" MinWidth="105" Padding="13,0" Margin="10,0,0,0" Text="恢复预设" Visibility="Collapsed" />
                             </StackPanel>
                         </StackPanel>
