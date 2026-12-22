@@ -27,11 +27,11 @@
   "forceUpdate": true
  },
  "launcher": {
-  "latestVersion": "1.4.0",
+  "latestVersion": "1.4.1",
   "downloadUrl": "http://47.122.127.164:8707/launcher/PCL-NeoL.exe",
-  "sha256": "5e4c74173b1d642616eba842e66f2631514882dc86f93e02311ba5166be16957",
+  "sha256": "694eb7b38fe45257cf5ec51a03fe4c20ec296876883d8fc9421a7a905375b8e7",
   "forceUpdate": true,
-  "changelog": "1.4.0：修复点击连接语音概率闪退（opus 原生库内嵌）；整合包与语音支持新旧服务器双端点，12月24日05:00自动切换到新服务器 pcl.insar.top。本版为强制更新。"
+  "changelog": "1.4.1：真单文件（配置与语音组件移到 AppData，exe 旁旧 PCL 文件夹自动搬走）；选包自由，不再强制切回森域长物，下载卡新增一键切换；选择切回原样不再误报待同步。12-24 05:00 自动切换 pcl.insar.top。"
  },
  "migration": {
   "switchAt": "2026-12-24T05:00:00+08:00"
