@@ -76,6 +76,12 @@ namespace NeoLCore
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool SetDllDirectory(string lpPathName);
 
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr LoadLibrary(string lpFileName);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Ansi, SetLastError = true)]
+        private static extern IntPtr GetProcAddress(IntPtr hModule, string lpProcName);
+
         private readonly object _lifecycleLock = new object();
         private readonly object _audioLock = new object();
         private readonly ConcurrentDictionary<uint, WaveOutEvent> _players = new ConcurrentDictionary<uint, WaveOutEvent>();
@@ -847,8 +853,13 @@ namespace NeoLCore
 
         /// <summary>
         /// 在创建 MumbleSharp 协议/连接前确保当前进程位数的原生 opus.dll 已释放就位。
-        /// 始终释放到 %LOCALAPPDATA%/PCL-NeoL/native/（含 Audio/Codecs/Opus/Libs/{64bit|32bit}/opus.dll 与根目录 opus.dll），
-        /// 并始终调用 SetDllDirectory 指向 %LOCALAPPDATA%/PCL-NeoL/native，确保 MumbleSharp 按名加载 opus.dll。
+        /// 始终释放到 %LOCALAPPDATA%/PCL-NeoL/native/（含 Audio/Codecs/Opus/Libs/{64bit|32bit}/opus.dll 与根目录 opus.dll）。
+        /// MumbleSharp 的 NativeMethods 静态构造只按 AppDomain.BaseDirectory（exe 目录）下的
+        /// Audio/Codecs/Opus/Libs/{64bit|32bit}/opus.dll 加载原生库（2026-12-23 反编译+harness 实测：
+        /// 程序集目录、cwd、SetDllDirectory、LoadLibrary 预加载均无效），单文件下 exe 旁没有该结构，
+        /// 其委托字段全空且同进程不重试，编码线程空引用带崩整个进程。故释放后用反射把
+        /// NativeMethods 的委托字段指向 native 目录 opus.dll 的导出函数，再构造一次 OpusCodec 预检，
+        /// 加载失败时报错断开语音，避免闪退。
         /// </summary>
         private bool TryEnsureOpusNativeLibrary(out string? errorMessage)
         {
@@ -895,6 +906,29 @@ namespace NeoLCore
                         return false;
                     }
 
+                    // MumbleSharp 只认 exe 目录下的 opus 结构路径，单文件下其委托为空；
+                    // 用反射把委托字段补指向刚释放的 native opus.dll（已成功加载时不覆盖）
+                    string structuredOpusPath = Path.Combine(nativeBaseDir, "Audio", "Codecs", "Opus", "Libs", bitFolder, "opus.dll");
+                    if (!TryPatchOpusNativeDelegates(structuredOpusPath, out string? patchError))
+                    {
+                        errorMessage = $"语音编解码组件初始化失败（opus.dll 加载异常）：{patchError}";
+                        Log($"补齐 opus 原生委托失败，已取消语音连接：{patchError}");
+                        return false;
+                    }
+
+                    // 预检：在当前线程构造一次 OpusCodec 验证 opus 原生库可加载，失败不进入连接
+                    try
+                    {
+                        var probe = new MumbleSharp.Audio.Codecs.Opus.OpusCodec(48000, 16, 1, 960);
+                        (probe as IDisposable)?.Dispose();
+                    }
+                    catch (Exception ex)
+                    {
+                        errorMessage = $"语音编解码组件初始化失败（opus.dll 加载异常）：{ex.Message}";
+                        Log($"OpusCodec 预检失败，已取消语音连接：{ex}");
+                        return false;
+                    }
+
                     Log(extractedAny
                         ? $"已释放原生 opus.dll（{bitFolder}）到本地数据目录并设置 SetDllDirectory：{trimmedNativeDir}"
                         : $"已复用本地数据目录中的原生 opus.dll（{bitFolder}）并设置 SetDllDirectory：{trimmedNativeDir}");
@@ -905,6 +939,60 @@ namespace NeoLCore
             {
                 errorMessage = $"初始化原生 opus.dll 异常：{ex.Message}";
                 Log($"初始化原生 opus.dll 发生未预期异常：{ex}");
+                return false;
+            }
+        }
+
+
+        /// <summary>
+        /// 把 MumbleSharp NativeMethods 中为空的 opus 委托字段补指向指定 opus.dll 的导出函数。
+        /// 字段名即导出符号名，唯 opus_encoder_ctl_out 无此导出，与 MumbleSharp 静态构造一致映射到 opus_encoder_ctl。
+        /// 触碰 NativeMethods 类型会先触发其静态构造（按 exe 目录路径尝试加载，单文件下失败留空），之后补字段即可恢复。
+        /// </summary>
+        private static bool TryPatchOpusNativeDelegates(string opusPath, out string? error)
+        {
+            error = null;
+            try
+            {
+                var nativeMethods = typeof(MumbleSharp.Audio.Codecs.Opus.OpusCodec).Assembly
+                    .GetType("MumbleSharp.Audio.Codecs.Opus.NativeMethods", throwOnError: true)!;
+                var fields = nativeMethods.GetFields(
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Static);
+                bool anyNull = false;
+                foreach (var field in fields)
+                {
+                    if (typeof(Delegate).IsAssignableFrom(field.FieldType) && field.GetValue(null) == null)
+                        anyNull = true;
+                }
+                if (!anyNull)
+                    return true; // exe 目录下已有 opus 结构且加载成功，无需补
+
+                IntPtr handle = LoadLibrary(opusPath);
+                if (handle == IntPtr.Zero)
+                {
+                    error = $"LoadLibrary 失败（错误码 {Marshal.GetLastWin32Error()}，路径：{opusPath}）";
+                    return false;
+                }
+
+                foreach (var field in fields)
+                {
+                    if (!typeof(Delegate).IsAssignableFrom(field.FieldType) || field.GetValue(null) != null)
+                        continue;
+                    string symbol = field.Name == "opus_encoder_ctl_out" ? "opus_encoder_ctl" : field.Name;
+                    IntPtr proc = GetProcAddress(handle, symbol);
+                    if (proc == IntPtr.Zero)
+                    {
+                        error = $"opus.dll 缺少导出函数 {symbol}（路径：{opusPath}）";
+                        return false;
+                    }
+                    field.SetValue(null, Marshal.GetDelegateForFunctionPointer(proc, field.FieldType));
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
                 return false;
             }
         }

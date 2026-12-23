@@ -134,7 +134,7 @@ namespace NeoLCore
     {
         /// <summary>远端最新启动器版本；内置默认与 ModBase.NeoLBuildVersion 同步（改版本时两处一起改）。</summary>
         [JsonProperty("latestVersion")]
-        public string LatestVersion { get; set; } = "1.4.1";
+        public string LatestVersion { get; set; } = "1.4.2";
 
         [JsonProperty("downloadUrl")]
         public string DownloadUrl { get; set; } = MigrationEndpoints.OldBase + "/launcher/PCL-NeoL.exe";
