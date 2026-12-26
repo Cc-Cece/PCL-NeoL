@@ -11,6 +11,8 @@ Public Module ModNeoLInstall
     Private Const DefaultServerName As String = "森域长物 · CSUFTMC"
     Private Const DefaultServerAddress As String = "play.akihito.dpdns.org"
     Private Const DefaultServerPort As Integer = 25565
+    Private Const DefaultServerV6Name As String = "森域长物 · IPv6 直连"
+    Private Const DefaultServerV6Address As String = ServerProbe.DefaultV6Address
 
     Private ReadOnly SyncSemaphore As New SemaphoreSlim(1, 1)
     ''' <summary>最近一次同步成功使用的清单，供主页同步完成后刷新本地缓存，避免新旧清单比对误报脏。</summary>
@@ -229,31 +231,236 @@ Public Module ModNeoLInstall
         End Try
     End Sub
 
-    ''' <summary>直达进服用的服务器地址（主机或 主机:端口），来自远端配置。</summary>
-    Public Function GetNeoLServerAddress() As String
+    ''' <summary>服务器线路选择设置值：空串表示自动选择，否则为手动固定线路地址。</summary>
+    Public Const ServerSelectionAuto As String = ""
+
+    ''' <summary>读取当前生效的服务器线路列表（远端配置 entries；为空或异常时回退内置默认两条）。</summary>
+    Public Function GetNeoLServerEntries() As List(Of RemoteServerEntry)
+        Try
+            Dim Entries = NeoLCore.RemoteConfig.Current?.Server?.Entries
+            If Entries IsNot Nothing AndAlso Entries.Count > 0 Then
+                Return New List(Of RemoteServerEntry)(Entries)
+            End If
+        Catch ex As Exception
+            Logger.Warn(ex, "读取远端配置服务器线路列表失败，回退默认两条")
+        End Try
+        Return RemoteServer.CreateDefaultEntries()
+    End Function
+
+    ''' <summary>默认中转服务器入口地址（主机或 主机:端口），供兜底与兼容调用。</summary>
+    Public Function GetNeoLDefaultRelayAddress() As String
+        Try
+            Dim Entries As List(Of RemoteServerEntry) = GetNeoLServerEntries()
+            Dim Relay = Entries.FirstOrDefault(Function(E) E IsNot Nothing AndAlso Not E.IsDirect AndAlso Not String.IsNullOrWhiteSpace(E.Address))
+            If Relay IsNot Nothing Then Return Relay.Address.Trim()
+            Dim FirstValid = Entries.FirstOrDefault(Function(E) E IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(E.Address))
+            If FirstValid IsNot Nothing Then Return FirstValid.Address.Trim()
+        Catch ex As Exception
+            Logger.Warn(ex, "读取默认中转服务器地址失败，使用内置兜底地址")
+        End Try
         Dim ServerName As String = Nothing, Address As String = Nothing, Port As Integer = 0
         GetServerInfo(ServerName, Address, Port)
         Return ServersDat.BuildServerAddress(Address, Port)
     End Function
 
+    ''' <summary>默认（frp）服务器入口地址（主机或 主机:端口），保留兼容接口。</summary>
+    Public Function GetNeoLFrpServerAddress() As String
+        Return GetNeoLDefaultRelayAddress()
+    End Function
+
+    ''' <summary>IPv6 直连服务器入口地址，保留兼容接口。</summary>
+    Public Function GetNeoLV6ServerAddress() As String
+        Try
+            Dim Entries As List(Of RemoteServerEntry) = GetNeoLServerEntries()
+            Dim Direct = Entries.FirstOrDefault(Function(E) E IsNot Nothing AndAlso E.IsDirect AndAlso Not String.IsNullOrWhiteSpace(E.Address))
+            If Direct IsNot Nothing Then Return Direct.Address.Trim()
+            Dim Addr As String = NeoLCore.RemoteConfig.Current?.Server?.Ipv6Address
+            If Not String.IsNullOrWhiteSpace(Addr) Then Return Addr.Trim()
+        Catch ex As Exception
+            Logger.Warn(ex, "读取远端配置 IPv6 服务器地址失败，使用默认地址")
+        End Try
+        Return DefaultServerV6Address
+    End Function
+
+    ''' <summary>读取持久化的服务器线路选择（空串表示自动选择，非空表示手动固定的线路地址）。</summary>
+    Public Function GetSavedServerSelection() As String
+        Try
+            Dim Saved As String = If(Settings.Get(Of String)("NeoLServerSelection"), "").Trim()
+            If String.Equals(Saved, "auto", StringComparison.OrdinalIgnoreCase) Then Return ServerSelectionAuto
+            Return Saved
+        Catch ex As Exception
+            Logger.Warn(ex, "读取服务器线路选择设置失败，按自动选择处理")
+            Return ServerSelectionAuto
+        End Try
+    End Function
+
+    ''' <summary>持久化服务器线路选择（空串恢复自动选择，非空固定对应线路地址）。</summary>
+    Public Sub SetSavedServerSelection(Address As String)
+        Try
+            Dim Normalized As String = If(Address, "").Trim()
+            If String.Equals(Normalized, "auto", StringComparison.OrdinalIgnoreCase) Then Normalized = ServerSelectionAuto
+            Settings.Set("NeoLServerSelection", Normalized)
+        Catch ex As Exception
+            Logger.Warn(ex, "保存服务器线路选择设置失败")
+        End Try
+    End Sub
+
+    ''' <summary>查找当前持久化手动选择对应的线路条目；自动模式或列表不含该地址时返回 Nothing。</summary>
+    Public Function GetSelectedManualServerEntry(Optional Entries As IReadOnlyList(Of RemoteServerEntry) = Nothing) As RemoteServerEntry
+        Dim Saved As String = GetSavedServerSelection()
+        If String.IsNullOrEmpty(Saved) Then Return Nothing
+        Dim List As IReadOnlyList(Of RemoteServerEntry) = If(Entries, GetNeoLServerEntries())
+        Return List.FirstOrDefault(Function(E) E IsNot Nothing AndAlso String.Equals(E.Address, Saved, StringComparison.OrdinalIgnoreCase))
+    End Function
+
     ''' <summary>
-    ''' 把森域长物服务器预置进实例的 servers.dat（地址变更时更新该条目）。
-    ''' 实例尚不存在时跳过。返回是否成功。
+    ''' 非阻塞获取当前生效服务器地址（供复制按钮与卡片摘要使用）：
+    ''' 手动模式直接返回固定线路地址；自动模式按给定测速快照（或默认规则）返回自动选中地址。
+    ''' </summary>
+    Public Function GetEffectiveServerAddress(Optional Batch As ServerProbeBatch = Nothing) As String
+        Dim Fallback As String = GetNeoLDefaultRelayAddress()
+        Try
+            Dim Entries As List(Of RemoteServerEntry) = GetNeoLServerEntries()
+            Dim Manual As RemoteServerEntry = GetSelectedManualServerEntry(Entries)
+            If Manual IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Manual.Address) Then
+                Return Manual.Address.Trim()
+            End If
+            Dim EffectiveBatch As ServerProbeBatch = If(Batch, ServerProbe.GetCachedBatch(Entries, allowExpired:=True))
+            Dim Chosen As RemoteServerEntry = ServerProbe.ChooseBestEntry(Entries, EffectiveBatch?.ResultsByAddress)
+            If Chosen IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Chosen.Address) Then
+                Return Chosen.Address.Trim()
+            End If
+        Catch ex As Exception
+            Logger.Warn(ex, "获取当前生效服务器地址失败，兜底使用默认中转地址")
+        End Try
+        Return Fallback
+    End Function
+
+    Private Function FormatProbeResultForLog(Result As ServerProbeResult) As String
+        If Result Is Nothing Then Return "无结果"
+        If Result.Reachable Then
+            Dim FamilyText As String = If(String.IsNullOrEmpty(Result.IpFamilyName), "", $"/{Result.IpFamilyName}")
+            Return $"{Result.LatencyMs}ms{FamilyText}"
+        End If
+        Dim ErrText As String = If(String.IsNullOrWhiteSpace(Result.Error), "", $"({Result.Error})")
+        Return $"不可达{ErrText}"
+    End Function
+
+    Private Function FormatBatchForLog(Entries As IReadOnlyList(Of RemoteServerEntry), Batch As ServerProbeBatch) As String
+        If Entries Is Nothing OrElse Entries.Count = 0 Then Return "无条目"
+        Return String.Join(" | ", Entries.Select(Function(E) $"{E.Badge}({E.Address})={FormatProbeResultForLog(Batch?.GetResult(E.Address))}"))
+    End Function
+
+    ''' <summary>
+    ''' 直达进服用的当前生效服务器地址：
+    ''' 1. 手动选中具体线路时直接固定返回该地址（不可达也不自动切）；
+    ''' 2. 自动选择模式通过 ServerProbe 多线路选路（命中 10 分钟缓存立即返回，否则同步等待最多约 2 秒）；
+    ''' 3. 任何异常或超时兜底返回默认中转地址，不阻塞启动超过约 2 秒。
+    ''' </summary>
+    Public Function GetNeoLServerAddress() As String
+        Dim FallbackAddress As String = GetNeoLDefaultRelayAddress()
+        Try
+            Dim Entries As List(Of RemoteServerEntry) = GetNeoLServerEntries()
+            Dim Manual As RemoteServerEntry = GetSelectedManualServerEntry(Entries)
+            If Manual IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Manual.Address) Then
+                Dim ManualAddr As String = Manual.Address.Trim()
+                Logger.Info($"[NeoL选路] 手动固定线路：{Manual.Badge}({ManualAddr})")
+                Return ManualAddr
+            End If
+
+            Dim Batch As ServerProbeBatch = ServerProbe.GetCachedOrProbeAll(Entries, ServerProbe.SyncWaitTimeoutMs)
+            If Batch Is Nothing Then
+                Logger.Info($"[NeoL选路] 测速超时或无缓存，兜底使用默认中转入口：{FallbackAddress}")
+                Return FallbackAddress
+            End If
+            Dim Chosen As RemoteServerEntry = ServerProbe.ChooseBestEntry(Entries, Batch.ResultsByAddress)
+            Dim ChosenAddr As String = If(Chosen IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Chosen.Address),
+                                          Chosen.Address.Trim(), FallbackAddress)
+            Logger.Info($"[NeoL选路] 自动模式 {FormatBatchForLog(Entries, Batch)} → 选用 {Chosen?.Badge}({ChosenAddr})")
+            Return ChosenAddr
+        Catch ex As Exception
+            Logger.Warn(ex, $"[NeoL选路] 选路异常，兜底使用默认中转入口：{FallbackAddress}")
+            Return FallbackAddress
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 后台异步并行测速全部服务器线路并预热 10 分钟缓存（供主页加载/手动刷新调用，不阻塞 UI）。
+    ''' </summary>
+    Public Async Function ProbeServersAsync(Optional ForceRefresh As Boolean = False) As Task(Of ServerProbeBatch)
+        Dim Entries As List(Of RemoteServerEntry) = GetNeoLServerEntries()
+        Try
+            Dim Batch As ServerProbeBatch = Await ServerProbe.ProbeAllAsync(Entries, ForceRefresh)
+            If Batch IsNot Nothing Then
+                Logger.Info($"[NeoL测速] {FormatBatchForLog(Entries, Batch)} → 自动推荐 {Batch.ChosenEntry?.Badge}({Batch.ChosenAddress})")
+            End If
+            Return Batch
+        Catch ex As Exception
+            Logger.Warn(ex, "[NeoL测速] 后台服务器测速失败")
+            Return Nothing
+        End Try
+    End Function
+
+    ''' <summary>
+    ''' 按服务器线路列表将各入口预置进实例的 servers.dat（名称含徽标，地址变更时更新对应条目）。
+    ''' 实例尚不存在时跳过。返回是否全部写入成功。
     ''' </summary>
     Public Function EnsureNeoLServerEntry() As Boolean
         Try
             Dim Folder As String = GetNeoLInstanceFolder()
             If Not DirectoryUtils.Exists(Folder) Then Return False
-            Dim ServerName As String = Nothing, Address As String = Nothing, Port As Integer = 0
-            GetServerInfo(ServerName, Address, Port)
-            Dim Ok As Boolean = ServersDat.EnsureServerEntry(Folder, ServerName, Address, Port)
-            If Not Ok Then Logger.Warn("预置森域长物服务器到 servers.dat 失败（文件可能损坏，未覆盖原文件）")
-            Return Ok
+            Dim Entries As List(Of RemoteServerEntry) = GetNeoLServerEntries()
+            If Entries.Count = 0 Then Return False
+            Dim AllOk As Boolean = True
+            For Each Entry In Entries
+                If Entry Is Nothing OrElse String.IsNullOrWhiteSpace(Entry.Address) Then Continue For
+                Dim DisplayName As String = If(String.IsNullOrWhiteSpace(Entry.Badge),
+                                               DefaultServerName,
+                                               $"森域长物 · {Entry.Badge.Trim()}")
+                Dim Ok As Boolean = ServersDat.EnsureServerEntry(Folder, DisplayName, Entry.Address.Trim(), DefaultServerPort)
+                If Not Ok Then
+                    Logger.Warn($"预置森域长物服务器到 servers.dat 失败：{DisplayName} ({Entry.Address})")
+                    AllOk = False
+                End If
+            Next
+            Return AllOk
         Catch ex As Exception
             Logger.Warn(ex, "预置森域长物服务器条目失败")
             Return False
         End Try
     End Function
+
+    ''' <summary>
+    ''' 启动前确保 Xaero 地图多地址目录联接（junction），使不同服务器入口共享同一份地图与路标。
+    ''' 任何异常仅记日志与提示，不阻断游戏启动。
+    ''' </summary>
+    Public Sub EnsureXaeroMapLinks(Optional GameAlreadyRunning As Boolean = False)
+        If GameAlreadyRunning Then
+            Logger.Info("[Xaero联接] 检测到游戏进程仍在运行，跳过本次联接检查")
+            Return
+        End If
+        Try
+            Dim Entries As List(Of RemoteServerEntry) = GetNeoLServerEntries()
+            Dim Addresses As New List(Of String)
+            If Entries IsNot Nothing Then
+                For Each Entry In Entries
+                    If Entry IsNot Nothing AndAlso Not String.IsNullOrWhiteSpace(Entry.Address) Then
+                        Addresses.Add(Entry.Address.Trim())
+                    End If
+                Next
+            End If
+            Dim Result As XaeroLinkResult = XaeroLink.EnsureLinked(
+                GetNeoLInstanceFolder(),
+                Addresses,
+                Sub(M As String) Logger.Info("[Xaero联接] " & M))
+            If Result IsNot Nothing AndAlso Not Result.Success AndAlso Not Result.Skipped Then
+                Logger.Warn($"[Xaero联接] 联接失败：{Result.Message}")
+                RunInUi(Sub() Hint("Xaero 地图联接失败，已尝试还原，不影响启动。详情见日志。", HintType.Red))
+            End If
+        Catch ex As Exception
+            Logger.Warn(ex, "[Xaero联接] 执行 Xaero 地图联接时发生异常")
+        End Try
+    End Sub
 
 #End Region
 
@@ -486,7 +693,7 @@ Public Module ModNeoLInstall
             '---------- 预置服务器 ----------
             ReportProgress(Progress, "正在预置服务器列表...", 0.92)
             If Not EnsureNeoLServerEntry() Then
-                RunInUi(Sub() Hint("预置森域长物服务器列表失败，可手动添加服务器 " & GetNeoLServerAddress(), HintType.Red))
+                RunInUi(Sub() Hint("预置森域长物服务器列表失败，可手动添加服务器 " & GetNeoLFrpServerAddress(), HintType.Red))
             End If
 
             '---------- 准备 Java ----------

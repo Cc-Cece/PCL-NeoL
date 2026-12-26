@@ -5,6 +5,33 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:behaviors="clr-namespace:PCL.Controls.Behaviors"
     xmlns:local="clr-namespace:PCL" PanScroll="PanBack">
+    <local:MyPageRight.Resources>
+        <!-- 服务器线路下拉项模板：复用浅蓝描边徽标 + 主题色延迟，不显示原始地址 -->
+        <DataTemplate x:Key="ServerRouteItemTemplate">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="{Binding PrefixText}" FontSize="13" Foreground="{DynamicResource ColorBrush1}"
+                           VerticalAlignment="Center" Margin="0,0,6,0" Visibility="{Binding PrefixVisibility}" />
+                <Border Background="{DynamicResource ColorBrush7}" BorderBrush="{DynamicResource ColorBrush5}"
+                        BorderThickness="1" CornerRadius="3" Padding="5,1" Margin="0,0,6,0"
+                        VerticalAlignment="Center" Visibility="{Binding BadgeVisibility}">
+                    <TextBlock Text="{Binding BadgeText}" FontSize="11" FontWeight="Bold"
+                               Foreground="{DynamicResource ColorBrush2}" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="{Binding LatencyText}" FontSize="12" VerticalAlignment="Center">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="{DynamicResource ColorBrushGray3}" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsReachable}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource ColorBrush2}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </StackPanel>
+        </DataTemplate>
+    </local:MyPageRight.Resources>
     <local:MyScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" x:Name="PanBack">
         <StackPanel Name="PanMain" Margin="25,25,25,10" Grid.IsSharedSizeScope="True">
             <local:MyHint x:Name="PanHint" RelativeSetup="HintSnapshot" Theme="Blue" CanClose="True" Margin="0,0,0,15"
@@ -83,14 +110,17 @@
                 <local:MyCard x:Name="CardServer" Margin="0,0,0,15" CanSwap="True" Title="服务器地址">
                     <StackPanel Margin="25,40,25,20">
                         <TextBlock x:Name="LabServerName" Text="森域长物" Foreground="{StaticResource ColorBrushGray2}" TextWrapping="Wrap" />
-                        <Grid Margin="0,8,0,0">
+                        <Grid Margin="0,10,0,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="1*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Grid.Column="0" x:Name="LabServerAddress" Text="play.akihito.dpdns.org" FontSize="15" FontWeight="Bold"
-                                       Foreground="{DynamicResource ColorBrush2}" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,15,0" />
-                            <local:MyButton Grid.Column="1" x:Name="BtnCopyServer" Height="32" MinWidth="80" Padding="13,0" Text="复制" VerticalAlignment="Center" />
+                            <local:MyComboBox Grid.Column="0" x:Name="ComboServer" Height="32" Margin="0,0,10,0" VerticalAlignment="Center" />
+                            <local:MyButton Grid.Column="1" x:Name="BtnRefreshServer" Height="32" MinWidth="72" Padding="12,0"
+                                            Margin="0,0,8,0" Text="刷新" VerticalAlignment="Center" />
+                            <local:MyButton Grid.Column="2" x:Name="BtnCopyServer" Height="32" MinWidth="72" Padding="12,0"
+                                            Text="复制" VerticalAlignment="Center" />
                         </Grid>
                         <local:MyCheckBox x:Name="CheckDirectJoin" Height="24" Margin="0,14,0,0" Text="启动后直接进入服务器" Checked="True" />
                     </StackPanel>

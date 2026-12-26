@@ -1490,6 +1490,14 @@ NextInstance:
         Else
             Server = Settings.Get(Of String)("VersionServerEnter", McInstanceSelected)
         End If
+        If IsNeoLInstanceSelected() Then
+            Dim XaeroGameRunning As Boolean = False
+            Try
+                XaeroGameRunning = McLaunchProcess IsNot Nothing AndAlso Not McLaunchProcess.HasExited
+            Catch
+            End Try
+            EnsureXaeroMapLinks(GameAlreadyRunning:=XaeroGameRunning)
+        End If
         If Server.Any Then
             If McInstanceSelected.ReleaseTime > New Date(2023, 4, 4) Then
                 'QuickPlay

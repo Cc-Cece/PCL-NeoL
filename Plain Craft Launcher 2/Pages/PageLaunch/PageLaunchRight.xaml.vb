@@ -1,3 +1,4 @@
+Imports System.ComponentModel
 Imports NeoLCore
 
 ''' <summary>
@@ -19,6 +20,14 @@ Public Class PageLaunchRight
     Private IsBuildingPackOptions As Boolean = False
     Private IsUpdatingPackMode As Boolean = False
     Private IsUpdatingDownloadSource As Boolean = False
+    Private IsProbingServers As Boolean = False
+    Private ProbingServerKey As String = ""
+    Private ServerProbeGeneration As Integer = 0
+    Private CurrentServerEntries As List(Of RemoteServerEntry) = Nothing
+    Private CurrentServerListKey As String = ""
+    Private CurrentServerBatch As ServerProbeBatch = Nothing
+    Private ReadOnly ServerChoiceModels As New List(Of ServerRouteChoiceItem)
+    Private IsUpdatingServerCombo As Boolean = False
 
     ''' <summary>选择已改但尚未同步（持久化，重启后仍提示应用）。</summary>
     Private Property IsSelectionDirty As Boolean
@@ -101,6 +110,7 @@ Public Class PageLaunchRight
         If FrmMain.PageCurrent.Page = FormMain.PageType.Launch Then
             PanBack.ScrollToHome()
             RenderAll()
+            RefreshServerProbeAsync(True)
             IsPackUpdateChecked = False
             CheckPackUpdateAsync()
         Else
@@ -191,7 +201,7 @@ Public Class PageLaunchRight
             CardAnnouncement.Title = If(CardAnnouncement.IsSwapped,
                 If(AnnouncementTitle = "公告", "公告", $"公告 · {AnnouncementTitle}"), AnnouncementTitle)
             CardServer.Title = If(CardServer.IsSwapped,
-                $"服务器地址 · {ServerAddressText()} · 直达{If(CheckDirectJoin.Checked, "开", "关")}", "服务器地址")
+                $"服务器地址 · {ServerSummaryText()} · 直达{If(CheckDirectJoin.Checked, "开", "关")}", "服务器地址")
             CardVoice.Title = If(CardVoice.IsSwapped, $"语音频道 · {VoiceSummaryText()}", "语音频道")
             CardDownload.Title = If(CardDownload.IsSwapped, $"下载 · {DownloadSummaryText()}", "下载")
             CardUpdate.Title = If(CardUpdate.IsSwapped, $"检查更新 · {UpdateSummaryText()}", "检查更新")
@@ -378,21 +388,207 @@ Public Class PageLaunchRight
 
     Private Sub UpdateServerCard()
         Dim Server = RemoteConfig.Current.Server
-        If Server Is Nothing Then Return
-        LabServerName.Text = If(String.IsNullOrWhiteSpace(Server.Name), "森域长物", Server.Name)
-        LabServerAddress.Text = ServerAddressText()
+        LabServerName.Text = If(Server Is Nothing OrElse String.IsNullOrWhiteSpace(Server.Name), "森域长物", Server.Name)
+
+        Dim Entries As List(Of RemoteServerEntry) = ModNeoLInstall.GetNeoLServerEntries()
+        Dim ListKey As String = BuildServerListKey(Entries)
+        If Not String.Equals(CurrentServerListKey, ListKey, StringComparison.OrdinalIgnoreCase) OrElse ComboServer.Items.Count = 0 Then
+            CurrentServerEntries = Entries
+            CurrentServerListKey = ListKey
+            RebuildServerComboItems(Entries)
+        End If
+
+        '当前列表正在测速中时不回填旧缓存，等待本次测速结果刷新
+        If IsProbingServers AndAlso String.Equals(ProbingServerKey, ListKey, StringComparison.OrdinalIgnoreCase) Then
+            UpdateCardTitles()
+            Return
+        End If
+
+        Dim Cached As ServerProbeBatch = ServerProbe.GetCachedBatch(Entries)
+        If Cached IsNot Nothing Then
+            CurrentServerBatch = Cached
+            ApplyServerProbeUi(Cached)
+            SetRefreshServerButtonState(False)
+        Else
+            CurrentServerBatch = Nothing
+            SetServerPingPendingUi()
+            RefreshServerProbeAsync(False)
+        End If
         UpdateCardTitles()
     End Sub
 
-    Private Function ServerAddressText() As String
-        Dim Server = RemoteConfig.Current.Server
-        If Server Is Nothing OrElse String.IsNullOrWhiteSpace(Server.Address) Then Return "play.akihito.dpdns.org"
-        If Server.Port > 0 AndAlso Server.Port <> 25565 Then Return $"{Server.Address}:{Server.Port}"
-        Return Server.Address
+    Private Function BuildServerListKey(Entries As IReadOnlyList(Of RemoteServerEntry)) As String
+        If Entries Is Nothing OrElse Entries.Count = 0 Then Return ""
+        Return String.Join(vbLf, Entries.Select(Function(E) $"{E.Address}|{E.Badge}|{E.AutoRoute}|{E.Type}|{E.Order}"))
     End Function
 
+    ''' <summary>按线路列表重建下拉项：首项固定为「自动选择」，其后为各线路徽标+延迟（不展示地址）。</summary>
+    Private Sub RebuildServerComboItems(Entries As IReadOnlyList(Of RemoteServerEntry))
+        Dim Template As DataTemplate = CType(FindResource("ServerRouteItemTemplate"), DataTemplate)
+        Dim SavedSelection As String = ModNeoLInstall.GetSavedServerSelection()
+        Dim DefaultChosen As RemoteServerEntry = ServerProbe.ChooseBestEntry(Entries, Nothing)
+
+        IsUpdatingServerCombo = True
+        Try
+            ComboServer.Items.Clear()
+            ServerChoiceModels.Clear()
+
+            Dim AutoModel As New ServerRouteChoiceItem(
+                key:=ModNeoLInstall.ServerSelectionAuto,
+                isAuto:=True,
+                prefixText:="自动选择",
+                badgeText:=If(DefaultChosen?.Badge, ""),
+                latencyText:="测速中…",
+                isReachable:=False)
+            ServerChoiceModels.Add(AutoModel)
+            ComboServer.Items.Add(New MyComboBoxItem With {
+                .Content = AutoModel,
+                .ContentTemplate = Template,
+                .Tag = AutoModel.Key
+            })
+
+            Dim SelectedIdx As Integer = 0
+            For i As Integer = 0 To Entries.Count - 1
+                Dim Entry As RemoteServerEntry = Entries(i)
+                Dim RouteModel As New ServerRouteChoiceItem(
+                    key:=Entry.Address,
+                    isAuto:=False,
+                    prefixText:="",
+                    badgeText:=Entry.Badge,
+                    latencyText:="测速中…",
+                    isReachable:=False)
+                ServerChoiceModels.Add(RouteModel)
+                ComboServer.Items.Add(New MyComboBoxItem With {
+                    .Content = RouteModel,
+                    .ContentTemplate = Template,
+                    .Tag = RouteModel.Key
+                })
+                If Not String.IsNullOrEmpty(SavedSelection) AndAlso
+                   String.Equals(Entry.Address, SavedSelection, StringComparison.OrdinalIgnoreCase) Then
+                    SelectedIdx = i + 1
+                End If
+            Next
+
+            ComboServer.SelectedIndex = SelectedIdx
+        Finally
+            IsUpdatingServerCombo = False
+        End Try
+    End Sub
+
+    Private Async Sub RefreshServerProbeAsync(ForceRefresh As Boolean)
+        Dim Entries As List(Of RemoteServerEntry) = If(CurrentServerEntries, ModNeoLInstall.GetNeoLServerEntries())
+        Dim Key As String = BuildServerListKey(Entries)
+        If Not ForceRefresh AndAlso IsProbingServers AndAlso
+           String.Equals(ProbingServerKey, Key, StringComparison.OrdinalIgnoreCase) Then Return
+
+        ServerProbeGeneration += 1
+        Dim CapturedGen As Integer = ServerProbeGeneration
+        IsProbingServers = True
+        ProbingServerKey = Key
+        SetRefreshServerButtonState(True)
+        If ForceRefresh OrElse CurrentServerBatch Is Nothing Then SetServerPingPendingUi()
+
+        Try
+            Dim Batch As ServerProbeBatch = Await ModNeoLInstall.ProbeServersAsync(ForceRefresh)
+            RunInUi(Sub()
+                        If CapturedGen = ServerProbeGeneration AndAlso
+                           String.Equals(CurrentServerListKey, Key, StringComparison.OrdinalIgnoreCase) Then
+                            CurrentServerBatch = Batch
+                            ApplyServerProbeUi(Batch)
+                        End If
+                    End Sub)
+        Catch ex As Exception
+            Logger.Warn(ex, "刷新主页服务器测速失败")
+            RunInUi(Sub()
+                        If CapturedGen = ServerProbeGeneration AndAlso
+                           String.Equals(CurrentServerListKey, Key, StringComparison.OrdinalIgnoreCase) Then
+                            CurrentServerBatch = Nothing
+                            ApplyServerProbeUi(Nothing)
+                        End If
+                    End Sub)
+        Finally
+            RunInUi(Sub()
+                        If CapturedGen = ServerProbeGeneration Then
+                            IsProbingServers = False
+                            SetRefreshServerButtonState(False)
+                        End If
+                    End Sub)
+        End Try
+    End Sub
+
+    Private Sub SetRefreshServerButtonState(Probing As Boolean)
+        BtnRefreshServer.IsEnabled = Not Probing
+        BtnRefreshServer.Text = If(Probing, "测速中…", "刷新")
+    End Sub
+
+    Private Sub SetServerPingPendingUi()
+        For Each Model In ServerChoiceModels
+            Model.LatencyText = "测速中…"
+            Model.IsReachable = False
+        Next
+        UpdateCardTitles()
+    End Sub
+
+    Private Sub ApplyServerProbeUi(Batch As ServerProbeBatch)
+        If ServerChoiceModels.Count = 0 Then Return
+        Dim Entries As List(Of RemoteServerEntry) = If(CurrentServerEntries, ModNeoLInstall.GetNeoLServerEntries())
+        Dim Chosen As RemoteServerEntry = ServerProbe.ChooseBestEntry(Entries, Batch?.ResultsByAddress)
+
+        '首项「自动选择」更新当前自动选中线路的徽标与延迟，不改变用户手动选择
+        Dim AutoModel As ServerRouteChoiceItem = ServerChoiceModels(0)
+        AutoModel.BadgeText = If(Chosen?.Badge, "")
+        Dim ChosenResult As ServerProbeResult = If(Chosen IsNot Nothing, Batch?.GetResult(Chosen.Address), Nothing)
+        ApplySinglePingModel(AutoModel, ChosenResult)
+
+        '其余各具体线路仅更新各自延迟/不可达状态
+        For i As Integer = 1 To ServerChoiceModels.Count - 1
+            Dim RouteModel As ServerRouteChoiceItem = ServerChoiceModels(i)
+            ApplySinglePingModel(RouteModel, Batch?.GetResult(RouteModel.Key))
+        Next
+
+        UpdateCardTitles()
+    End Sub
+
+    Private Sub ApplySinglePingModel(Model As ServerRouteChoiceItem, Result As ServerProbeResult)
+        If Result IsNot Nothing AndAlso Result.Reachable Then
+            Model.LatencyText = $"{Result.LatencyMs}ms"
+            Model.IsReachable = True
+        Else
+            Model.LatencyText = "不可达"
+            Model.IsReachable = False
+        End If
+    End Sub
+
+    Private Function ServerSummaryText() As String
+        Dim SelectedItem = TryCast(ComboServer.SelectedItem, MyComboBoxItem)
+        Dim Model = TryCast(SelectedItem?.Content, ServerRouteChoiceItem)
+        If Model Is Nothing Then Return "自动选择"
+        If Model.IsAuto Then
+            Return If(String.IsNullOrEmpty(Model.BadgeText),
+                      $"自动 · {Model.LatencyText}",
+                      $"自动 · {Model.BadgeText} {Model.LatencyText}")
+        End If
+        Return $"{Model.BadgeText} {Model.LatencyText}"
+    End Function
+
+    Private Sub ComboServer_SelectionChanged(sender As Object, e As SelectionChangedEventArgs) Handles ComboServer.SelectionChanged
+        If IsUpdatingServerCombo OrElse IsInitializing Then Return
+        Dim SelectedItem = TryCast(ComboServer.SelectedItem, MyComboBoxItem)
+        If SelectedItem Is Nothing Then Return
+        Dim Key As String = If(TryCast(SelectedItem.Tag, String), ModNeoLInstall.ServerSelectionAuto)
+        ModNeoLInstall.SetSavedServerSelection(Key)
+        UpdateCardTitles()
+    End Sub
+
+    Private Sub BtnRefreshServer_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnRefreshServer.Click
+        e.Handled = True
+        If IsProbingServers Then Return
+        RefreshServerProbeAsync(True)
+    End Sub
+
     Private Sub BtnCopyServer_Click(sender As Object, e As MouseButtonEventArgs) Handles BtnCopyServer.Click
-        ClipboardSet(ServerAddressText())
+        e.Handled = True
+        ClipboardSet(ModNeoLInstall.GetEffectiveServerAddress(CurrentServerBatch))
     End Sub
 
     Private Sub CheckDirectJoin_Change(sender As Object, user As Boolean) Handles CheckDirectJoin.Change
@@ -853,5 +1049,103 @@ Public Class PageLaunchRight
     End Sub
 
 #End Region
+
+End Class
+
+''' <summary>服务器线路下拉框数据项（供 DataTemplate 绑定，支持测速完成后原位刷新而不关闭下拉）。</summary>
+Public Class ServerRouteChoiceItem
+    Implements INotifyPropertyChanged
+
+    Public Event PropertyChanged As PropertyChangedEventHandler Implements INotifyPropertyChanged.PropertyChanged
+
+    Public ReadOnly Property Key As String
+    Public ReadOnly Property IsAuto As Boolean
+
+    Private _PrefixText As String = ""
+    Public Property PrefixText As String
+        Get
+            Return _PrefixText
+        End Get
+        Set(value As String)
+            Dim NextVal As String = If(value, "")
+            If _PrefixText = NextVal Then Return
+            _PrefixText = NextVal
+            OnPropertyChanged(NameOf(PrefixText))
+            OnPropertyChanged(NameOf(PrefixVisibility))
+        End Set
+    End Property
+
+    Public ReadOnly Property PrefixVisibility As Visibility
+        Get
+            Return If(String.IsNullOrEmpty(_PrefixText), Visibility.Collapsed, Visibility.Visible)
+        End Get
+    End Property
+
+    Private _BadgeText As String = ""
+    Public Property BadgeText As String
+        Get
+            Return _BadgeText
+        End Get
+        Set(value As String)
+            Dim NextVal As String = If(value, "")
+            If _BadgeText = NextVal Then Return
+            _BadgeText = NextVal
+            OnPropertyChanged(NameOf(BadgeText))
+            OnPropertyChanged(NameOf(BadgeVisibility))
+        End Set
+    End Property
+
+    Public ReadOnly Property BadgeVisibility As Visibility
+        Get
+            Return If(String.IsNullOrEmpty(_BadgeText), Visibility.Collapsed, Visibility.Visible)
+        End Get
+    End Property
+
+    Private _LatencyText As String = ""
+    Public Property LatencyText As String
+        Get
+            Return _LatencyText
+        End Get
+        Set(value As String)
+            Dim NextVal As String = If(value, "")
+            If _LatencyText = NextVal Then Return
+            _LatencyText = NextVal
+            OnPropertyChanged(NameOf(LatencyText))
+        End Set
+    End Property
+
+    Private _IsReachable As Boolean = False
+    Public Property IsReachable As Boolean
+        Get
+            Return _IsReachable
+        End Get
+        Set(value As Boolean)
+            If _IsReachable = value Then Return
+            _IsReachable = value
+            OnPropertyChanged(NameOf(IsReachable))
+        End Set
+    End Property
+
+    Public Sub New(key As String, isAuto As Boolean, prefixText As String, badgeText As String, latencyText As String, isReachable As Boolean)
+        Me.Key = If(key, "")
+        Me.IsAuto = isAuto
+        _PrefixText = If(prefixText, "")
+        _BadgeText = If(badgeText, "")
+        _LatencyText = If(latencyText, "")
+        _IsReachable = isReachable
+    End Sub
+
+    Private Sub OnPropertyChanged(propertyName As String)
+        RaiseEvent PropertyChanged(Me, New PropertyChangedEventArgs(propertyName))
+    End Sub
+
+    Public Overrides Function ToString() As String
+        If IsAuto Then
+            Return If(String.IsNullOrEmpty(_BadgeText),
+                      $"自动选择 {_LatencyText}",
+                      $"自动选择 [{_BadgeText}] {_LatencyText}")
+        End If
+        Return $"{_BadgeText} {_LatencyText}"
+    End Function
 
 End Class

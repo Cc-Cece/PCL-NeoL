@@ -145,18 +145,41 @@ Friend Module ModSecret
 #Region "更新"
 
     ''' <summary>
-    ''' 点分数字版本比较：A 大于 B 返回正数，相等返回 0，小于返回负数。空段 / 非法段按 0 处理。
+    ''' 点分数字版本比较（兼容 -test / -beta 等预发布后缀）：
+    ''' A 大于 B 返回正数，相等返回 0，小于返回负数。空段 / 非法段按 0 处理。
+    ''' 主版本号相同时，正式版大于带预发布后缀的版本（如 1.4.3 &gt; 1.4.3-test &gt; 1.4.2）。
     ''' </summary>
     Private Function NeoLCompareVersion(A As String, B As String) As Integer
-        Dim PartsA = If(A, "").Split("."c), PartsB = If(B, "").Split("."c)
+        Dim CoreA As String = "", PreA As String = ""
+        Dim CoreB As String = "", PreB As String = ""
+        NeoLSplitVersion(A, CoreA, PreA)
+        NeoLSplitVersion(B, CoreB, PreB)
+        Dim PartsA = CoreA.Split("."c), PartsB = CoreB.Split("."c)
         For i = 0 To Math.Max(PartsA.Length, PartsB.Length) - 1
             Dim NumA = 0, NumB = 0
             If i < PartsA.Length Then Integer.TryParse(PartsA(i).Trim, NumA)
             If i < PartsB.Length Then Integer.TryParse(PartsB(i).Trim, NumB)
             If NumA <> NumB Then Return NumA.CompareTo(NumB)
         Next
-        Return 0
+        If PreA = "" AndAlso PreB = "" Then Return 0
+        If PreA = "" Then Return 1
+        If PreB = "" Then Return -1
+        Return String.Compare(PreA, PreB, StringComparison.OrdinalIgnoreCase)
     End Function
+
+    Private Sub NeoLSplitVersion(Version As String, ByRef Core As String, ByRef PreRelease As String)
+        Dim Raw As String = If(Version, "").Trim()
+        Dim PlusIdx As Integer = Raw.IndexOf("+"c)
+        If PlusIdx >= 0 Then Raw = Raw.Substring(0, PlusIdx)
+        Dim DashIdx As Integer = Raw.IndexOf("-"c)
+        If DashIdx >= 0 Then
+            Core = Raw.Substring(0, DashIdx).Trim()
+            PreRelease = Raw.Substring(DashIdx + 1).Trim()
+        Else
+            Core = Raw
+            PreRelease = ""
+        End If
+    End Sub
 
     ''' <summary>
     ''' 远端 config.json 的 launcher.latestVersion 是否比本地 NeoLBuildVersion 新。

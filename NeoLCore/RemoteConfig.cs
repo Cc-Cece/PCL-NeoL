@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 
 namespace NeoLCore
 {
@@ -62,8 +64,8 @@ namespace NeoLCore
 
             Server ??= new RemoteServer();
             if (string.IsNullOrWhiteSpace(Server.Name)) Server.Name = "森域长物 · CSUFTMC";
-            if (string.IsNullOrWhiteSpace(Server.Address)) Server.Address = "play.akihito.dpdns.org";
-            if (Server.Port <= 0) Server.Port = 25565;
+            if (Server.Port <= 0 || Server.Port > 65535) Server.Port = 25565;
+            Server.NormalizeEntries();
 
             if (CardsNew == null || CardsNew.Count == 0)
                 CardsNew = new List<string> { "download", "server", "voice", "announcement" };
@@ -109,16 +111,335 @@ namespace NeoLCore
         public string Text { get; set; } = string.Empty;
     }
 
+    /// <summary>单条服务器入口配置（来自 remote config 的 server.entries 数组）。</summary>
+    public sealed class RemoteServerEntry
+    {
+        public const string TypeDirect = "direct";
+        public const string TypeRelay = "relay";
+
+        [JsonProperty("address")]
+        public string Address { get; set; } = string.Empty;
+
+        [JsonProperty("port")]
+        public int Port { get; set; }
+
+        [JsonProperty("badge")]
+        public string Badge { get; set; } = string.Empty;
+
+        /// <summary>是否参与自动选路（默认 true）。</summary>
+        [JsonProperty("autoRoute")]
+        public bool AutoRoute { get; set; } = true;
+
+        /// <summary>线路类型：direct（直连）或 relay（中转），缺省按 relay 处理。</summary>
+        [JsonProperty("type")]
+        public string Type { get; set; } = TypeRelay;
+
+        /// <summary>展示与同延迟决胜排序（越小越靠前）。</summary>
+        [JsonProperty("order")]
+        public int Order { get; set; }
+
+        [JsonIgnore]
+        public bool IsDirect => string.Equals(Type, TypeDirect, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// 容错读取 server.entries：数组格式错误（非数组）返回空列表，单条格式坏跳过，
+    /// 避免坏条目拖垮整份 config.json 反序列化。
+    /// </summary>
+    internal sealed class SafeServerEntryListConverter : JsonConverter
+    {
+        public override bool CanConvert(Type objectType)
+        {
+            return objectType == typeof(List<RemoteServerEntry>);
+        }
+
+        public override object? ReadJson(
+            JsonReader reader,
+            Type objectType,
+            object? existingValue,
+            JsonSerializer serializer)
+        {
+            if (reader.TokenType == JsonToken.Null)
+                return null;
+
+            JToken token;
+            try
+            {
+                token = JToken.Load(reader);
+            }
+            catch
+            {
+                return new List<RemoteServerEntry>();
+            }
+
+            if (token.Type != JTokenType.Array)
+                return new List<RemoteServerEntry>();
+
+            var list = new List<RemoteServerEntry>();
+            int index = 0;
+            foreach (JToken item in (JArray)token)
+            {
+                int currentIndex = index++;
+                if (item is not JObject obj)
+                    continue;
+                try
+                {
+                    string address = (obj.Value<string>("address") ?? string.Empty).Trim();
+                    int port = ReadIntOrDefault(obj["port"], 0);
+                    string badge = (obj.Value<string>("badge") ?? string.Empty).Trim();
+                    bool autoRoute = ReadBoolOrDefault(obj["autoRoute"], true);
+                    string type = (obj.Value<string>("type") ?? string.Empty).Trim();
+                    int order = ReadIntOrDefault(obj["order"], currentIndex);
+
+                    list.Add(new RemoteServerEntry
+                    {
+                        Address = address,
+                        Port = port,
+                        Badge = badge,
+                        AutoRoute = autoRoute,
+                        Type = type,
+                        Order = order
+                    });
+                }
+                catch
+                {
+                    // 单条字段异常时跳过该条目
+                }
+            }
+
+            return list;
+        }
+
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
+        {
+            if (value is not IEnumerable<RemoteServerEntry> entries)
+            {
+                writer.WriteNull();
+                return;
+            }
+
+            writer.WriteStartArray();
+            foreach (RemoteServerEntry entry in entries)
+            {
+                if (entry == null) continue;
+                writer.WriteStartObject();
+                writer.WritePropertyName("address");
+                writer.WriteValue(entry.Address);
+                if (entry.Port > 0 && entry.Port != ServerProbe.DefaultMinecraftPort)
+                {
+                    writer.WritePropertyName("port");
+                    writer.WriteValue(entry.Port);
+                }
+                writer.WritePropertyName("badge");
+                writer.WriteValue(entry.Badge);
+                writer.WritePropertyName("autoRoute");
+                writer.WriteValue(entry.AutoRoute);
+                writer.WritePropertyName("type");
+                writer.WriteValue(entry.Type);
+                writer.WritePropertyName("order");
+                writer.WriteValue(entry.Order);
+                writer.WriteEndObject();
+            }
+            writer.WriteEndArray();
+        }
+
+        private static bool ReadBoolOrDefault(JToken? token, bool defaultValue)
+        {
+            if (token == null || token.Type == JTokenType.Null)
+                return defaultValue;
+            if (token.Type == JTokenType.Boolean)
+                return token.Value<bool>();
+            if (token.Type == JTokenType.String && bool.TryParse(token.Value<string>(), out bool parsed))
+                return parsed;
+            return defaultValue;
+        }
+
+        private static int ReadIntOrDefault(JToken? token, int defaultValue)
+        {
+            if (token == null || token.Type == JTokenType.Null)
+                return defaultValue;
+            if (token.Type == JTokenType.Integer)
+                return token.Value<int>();
+            if (token.Type == JTokenType.String && int.TryParse(token.Value<string>(), out int parsed))
+                return parsed;
+            return defaultValue;
+        }
+    }
+
     public sealed class RemoteServer
     {
+        public const string DefaultRelayBadge = "阿里云中转";
+        public const string DefaultDirectBadge = "IPv6 直连";
+
         [JsonProperty("name")]
         public string Name { get; set; } = "森域长物 · CSUFTMC";
 
         [JsonProperty("address")]
-        public string Address { get; set; } = "play.akihito.dpdns.org";
+        public string Address { get; set; } = ServerProbe.DefaultFrpAddress;
 
         [JsonProperty("port")]
         public int Port { get; set; } = 25565;
+
+        [JsonProperty("ipv6Address")]
+        public string Ipv6Address { get; set; } = ServerProbe.DefaultV6Address;
+
+        /// <summary>服务器线路列表；为空/格式错时按旧双字段兼容生成，再回退内置默认两条。</summary>
+        [JsonProperty("entries")]
+        [JsonConverter(typeof(SafeServerEntryListConverter))]
+        public List<RemoteServerEntry>? Entries { get; set; }
+
+        /// <summary>内置默认两条线路（阿里云中转 + IPv6 直连）。</summary>
+        public static List<RemoteServerEntry> CreateDefaultEntries()
+        {
+            return new List<RemoteServerEntry>
+            {
+                new RemoteServerEntry
+                {
+                    Address = ServerProbe.DefaultFrpAddress,
+                    Badge = DefaultRelayBadge,
+                    AutoRoute = true,
+                    Type = RemoteServerEntry.TypeRelay,
+                    Order = 0
+                },
+                new RemoteServerEntry
+                {
+                    Address = ServerProbe.DefaultV6Address,
+                    Badge = DefaultDirectBadge,
+                    AutoRoute = true,
+                    Type = RemoteServerEntry.TypeDirect,
+                    Order = 1
+                }
+            };
+        }
+
+        /// <summary>
+        /// 规范化服务器线路列表：
+        /// 1. 优先校验并排序远端 entries，坏地址条目跳过并按地址去重；
+        /// 2. entries 缺失/为空/全部无效时，兼容旧双字段（address + ipv6Address）生成两条；
+        /// 3. 旧字段也无效时回退内置默认两条。
+        /// </summary>
+        internal void NormalizeEntries()
+        {
+            var normalized = new List<RemoteServerEntry>();
+
+            if (Entries != null && Entries.Count > 0)
+            {
+                var indexed = Entries
+                    .Select((entry, idx) => new { Entry = entry, Index = idx })
+                    .Where(x => x.Entry != null)
+                    .OrderBy(x => x.Entry.Order)
+                    .ThenBy(x => x.Index);
+
+                var seenAddresses = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var item in indexed)
+                {
+                    RemoteServerEntry entry = item.Entry;
+                    if (entry.Port < 0 || entry.Port > 65535)
+                        continue;
+                    string rawAddr = (entry.Address ?? string.Empty).Trim();
+                    string addr = entry.Port > 0
+                        ? ServersDat.BuildServerAddress(rawAddr, entry.Port)
+                        : rawAddr;
+                    if (!ServerProbe.IsValidServerAddress(addr))
+                        continue;
+                    if (!seenAddresses.Add(addr))
+                        continue;
+
+                    string type = NormalizeEntryType(entry.Type);
+                    string badge = (entry.Badge ?? string.Empty).Trim();
+                    if (string.IsNullOrEmpty(badge))
+                        badge = InferDefaultBadge(addr, type);
+
+                    normalized.Add(new RemoteServerEntry
+                    {
+                        Address = addr,
+                        Badge = badge,
+                        AutoRoute = entry.AutoRoute,
+                        Type = type,
+                        Order = entry.Order
+                    });
+                }
+            }
+
+            if (normalized.Count == 0)
+            {
+                normalized = BuildLegacyDualEntries();
+            }
+
+            if (normalized.Count == 0)
+            {
+                normalized = CreateDefaultEntries();
+            }
+
+            Entries = normalized;
+
+            // 同步旧字段（供日志与兼容读取使用），确保永不为空
+            RemoteServerEntry? firstRelay = normalized.FirstOrDefault(e => !e.IsDirect) ?? normalized[0];
+            RemoteServerEntry? firstDirect = normalized.FirstOrDefault(e => e.IsDirect);
+            if (!ServerProbe.IsValidServerAddress(Address))
+                Address = firstRelay.Address;
+            if (!ServerProbe.IsValidServerAddress(Ipv6Address))
+                Ipv6Address = firstDirect?.Address ?? ServerProbe.DefaultV6Address;
+        }
+
+        private List<RemoteServerEntry> BuildLegacyDualEntries()
+        {
+            var list = new List<RemoteServerEntry>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+            string legacyRelay = ServersDat.BuildServerAddress((Address ?? string.Empty).Trim(), Port);
+            if (!ServerProbe.IsValidServerAddress(legacyRelay))
+                legacyRelay = ServerProbe.DefaultFrpAddress;
+
+            if (seen.Add(legacyRelay))
+            {
+                list.Add(new RemoteServerEntry
+                {
+                    Address = legacyRelay,
+                    Badge = DefaultRelayBadge,
+                    AutoRoute = true,
+                    Type = RemoteServerEntry.TypeRelay,
+                    Order = 0
+                });
+            }
+
+            string legacyV6 = (Ipv6Address ?? string.Empty).Trim();
+            if (!ServerProbe.IsValidServerAddress(legacyV6))
+                legacyV6 = ServerProbe.DefaultV6Address;
+
+            if (seen.Add(legacyV6))
+            {
+                list.Add(new RemoteServerEntry
+                {
+                    Address = legacyV6,
+                    Badge = DefaultDirectBadge,
+                    AutoRoute = true,
+                    Type = RemoteServerEntry.TypeDirect,
+                    Order = 1
+                });
+            }
+
+            return list;
+        }
+
+        private static string NormalizeEntryType(string? rawType)
+        {
+            string t = (rawType ?? string.Empty).Trim();
+            if (string.Equals(t, RemoteServerEntry.TypeDirect, StringComparison.OrdinalIgnoreCase))
+                return RemoteServerEntry.TypeDirect;
+            return RemoteServerEntry.TypeRelay;
+        }
+
+        private static string InferDefaultBadge(string address, string type)
+        {
+            if (string.Equals(address, ServerProbe.DefaultV6Address, StringComparison.OrdinalIgnoreCase))
+                return DefaultDirectBadge;
+            if (string.Equals(address, ServerProbe.DefaultFrpAddress, StringComparison.OrdinalIgnoreCase))
+                return DefaultRelayBadge;
+            return string.Equals(type, RemoteServerEntry.TypeDirect, StringComparison.OrdinalIgnoreCase)
+                ? "直连线路"
+                : "中转线路";
+        }
     }
 
     public sealed class RemotePack
@@ -134,7 +455,7 @@ namespace NeoLCore
     {
         /// <summary>远端最新启动器版本；内置默认与 ModBase.NeoLBuildVersion 同步（改版本时两处一起改）。</summary>
         [JsonProperty("latestVersion")]
-        public string LatestVersion { get; set; } = "1.4.2";
+        public string LatestVersion { get; set; } = "1.4.5";
 
         [JsonProperty("downloadUrl")]
         public string DownloadUrl { get; set; } = MigrationEndpoints.OldBase + "/launcher/PCL-NeoL.exe";
